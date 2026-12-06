@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>드론항공 2학기 활동결과표</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@noonnu/han-batang@0.1.0/index.css" rel="stylesheet">
+<style>
+/* VOICE: 차분한 학교 업무 도구, 서식이 주인공
+   IDEA: 실제 방과후 결과표 한 장을 클릭으로 채우는 종이 서식
+   PICTURE: 원본과 같은 이중 테두리 A4 결과표 자체
+   COLOUR and TYPE: 하늘색 #0b5cab 띠, 흰 종이, 주황 #ff7a1a 선택표시 / 바탕체 서식 + Noto Sans 화면
+   LAYOUT: 왼쪽 학생 명단, 오른쪽 결과표, 아래 강사의견 도구 */
+:root{color-scheme:light dark;--bg:light-dark(#eef4fb,#0c1520);--panel:light-dark(#fff,#142131);--ink:light-dark(#14202e,#e6edf5);--mute:light-dark(#5b6b7d,#93a4b8);--line:light-dark(#d5e0ec,#253548);--sky:#0b5cab;--acc:#ff7a1a;--ok:#1f8a4c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;min-height:40px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,.cell:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.pri{background:var(--sky);border-color:var(--sky);color:#fff;font-weight:700}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--sky);color:#fff;padding:18px max(3vw,14px)}
+.top h1{margin:0;font-size:clamp(22px,3vw,30px);line-height:1.15}
+.top p{margin:4px 0 0;opacity:.85;font-size:14px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.bar label{display:flex;gap:6px;align-items:center;font-size:14px}
+.bar input{background:#fff;color:#14202e;border:0;border-radius:6px;padding:7px 9px;width:9.5em;font-size:15px}
+.bar button{background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.35);color:#fff}
+.bar .pri{background:var(--acc);border-color:var(--acc)}
+.stampbtn span{display:inline-flex;align-items:center;min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.22);color:#fff;font-weight:700;cursor:pointer}
+.stampbtn:focus-within span{outline:3px solid var(--acc)}
+</style>
+<header class="top">
+  <h1>방과후학교 교육활동 결과표</h1>
+  <p id="sub"></p>
+  <div class="tabs"><button class="tab" id="openCfg">교사 설정 시트 열기 ↗</button></div>
+  <div class="bar">
+    <label class="stampbtn"><input type="file" id="stampFile" accept="image/*" hidden><span>도장 올리기</span></label>
+    <label id="stampSizeL" hidden>도장 크기 <input type="range" id="stampSize" min="20" max="60" step="1" style="width:7em;padding:0"></label>
+    <button id="stampDel" hidden>도장 지우기</button>
+    <button class="pri" id="printOne">이 학생 인쇄</button>
+    <button class="pri" id="printAll">전체 인쇄</button>
+    <button id="copyCsv">강사의견 표 복사</button>
+    <button id="resetAll">전체 초기화</button>
+  </div>
+</header>
+
+<style>
+.wrap{display:grid;grid-template-columns:240px minmax(0,1fr);gap:18px;padding:18px max(3vw,14px);max-width:1280px;margin:0 auto}
+.side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;align-self:start;position:sticky;top:10px;max-height:calc(100vh - 20px);overflow:auto}
+.side h3{margin:10px 6px 6px;font-size:14px;color:var(--sky)}
+.stu{display:flex;width:100%;justify-content:space-between;align-items:center;border:0;background:none;border-radius:8px;padding:7px 9px;min-height:38px;text-align:left}
+.stu:hover{background:color-mix(in srgb,var(--sky) 9%,transparent)}
+.stu.on{background:var(--sky);color:#fff}
+.stu small{font-size:12px;opacity:.75}
+.dot{font-size:12px;border-radius:99px;padding:1px 8px;background:color-mix(in srgb,var(--mute) 18%,transparent)}
+.dot.done{background:var(--ok);color:#fff}
+.legend{font-size:12px;color:var(--mute);margin:10px 6px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}.side{position:static;max-height:none;display:flex;gap:6px;overflow-x:auto;padding:8px}.side h3,.legend{display:none}.stu{flex:none;width:auto;gap:8px}}
+</style>
+<div class="wrap">
+<nav class="side" id="side" aria-label="학생 명단"></nav>
+<main>
+<style>
+@font-face{font-family:HCRBatangBoldPDF;font-weight:700;src:url(data:font/woff;base64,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) format("woff")}
+.pgwrap{width:100%;max-width:794px;margin:0 auto;position:relative;overflow:hidden}
+.pg{position:relative;width:595pt;height:841pt;background:#fff;color:#000;font-family:HANBatang,"HCR Batang","함초롬바탕",Batang,serif;font-size:11pt;transform-origin:0 0;box-shadow:0 10px 30px rgba(10,40,80,.18)}
+.pg svg.ln{position:absolute;left:0;top:0;width:595pt;height:841pt;pointer-events:none}
+.pg .t{position:absolute;display:flex;align-items:center;justify-content:center;white-space:nowrap;line-height:1.05;text-align:center}
+.pg .t.l{justify-content:flex-start}
+.pg .t.col{flex-direction:column}
+.pg .b{font-family:HCRBatangBoldPDF,HANBatang,serif;font-weight:700}
+.pg .logo{position:absolute;left:77pt;top:156pt;width:99pt;height:43pt}
+.pg input{position:absolute;border:0;background:transparent;font:inherit;text-align:center;padding:0;color:#000;outline-offset:0}
+.pg input:hover{background:#fff3e8}
+.pg .c{position:absolute;cursor:pointer}
+.pg .c:hover{background:#fff3e8}
+.pg .c.sel::after{content:"";position:absolute;left:50%;top:50%;width:11pt;height:11pt;margin:-5.5pt 0 0 -5.5pt;border:1pt solid #000;border-radius:50%}
+.pg .tx{position:absolute;left:141pt;top:603.9pt;width:395.8pt;height:168.3pt;padding:7pt 9pt;box-sizing:border-box;font-family:inherit;font-size:11pt;line-height:1.55;color:#000;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere;text-align:left;overflow:hidden}
+textarea.tx{border:0;background:transparent;resize:none}
+textarea.tx:hover{background:#fffaf4}textarea.tx:focus{outline:2px solid var(--acc);background:#fffaf4}
+.pg .tplbg{position:absolute;left:0;top:0;width:595pt;height:841pt;object-fit:fill;pointer-events:none;user-select:none}
+.pg .gcbox{gap:2pt}.pg .gcbox input{position:static;width:2.2em}
+.pg .stamp{position:absolute;pointer-events:none;mix-blend-mode:multiply;object-fit:contain}
+#measure{position:absolute;left:-9999px;top:0;visibility:hidden}
+</style>
+<div class="pgwrap" id="pgwrap"><div id="sheetHost"></div></div>
+<style>
+.traits{max-width:820px;margin:16px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.traits h2{font-size:17px;margin:0 0 8px}.traits .cnt{font-size:13px;color:var(--mute);font-weight:500}
+.tcat{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:8px;align-items:start;padding:6px 0;border-top:1px dashed var(--line)}
+.tcat b{font-size:14px;color:var(--sky);padding-top:9px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border-radius:99px;min-height:38px;padding:6px 13px;font-size:14px}
+.chip.on{background:var(--sky);border-color:var(--sky);color:#fff;font-weight:700}
+.chip.warn.on{background:#b4531a;border-color:#b4531a}
+@media(max-width:600px){.tcat{grid-template-columns:1fr}.tcat b{padding-top:0}}
+</style>
+<section class="traits" id="traitBox" aria-label="학생 모습 버튼"></section><div id="measure" class="pg" style="box-shadow:none"><div class="tx" id="mtx"></div></div>
+
+<style>
+.tools{max-width:820px;margin:16px auto 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tools h2{font-size:17px;margin:0 0 8px}
+.tools textarea{width:100%;min-height:150px;border:1px solid var(--line);border-radius:8px;padding:10px;background:transparent;font-size:16px;line-height:1.65;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.tag{font-size:13px;color:var(--mute)}
+.tag.man{color:var(--acc);font-weight:700}
+.quick{font-size:14px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#14202e;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.show{opacity:1}
+#copyBox{display:none;width:100%;min-height:120px;margin-top:8px;font-size:13px}
+</style>
+<section class="tools">
+  <h2>강사의견 (항목 선택에 따라 학생마다 다르게 자동 작성 · 결과표의 강사의견 칸을 눌러 바로 수정)</h2>
+  <div class="row">
+    <span class="tag" id="cmtTag"></span>
+    <button id="regen">다른 문장으로 다시 생성</button>
+    <button id="toAuto">자동 작성으로 되돌리기</button>
+    <label class="tag">분량 <select id="lenSel" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:6px"><option value="full">자세히 (7문장)</option><option value="short">간단히 (5문장)</option></select></label>
+  </div>
+  <div class="row quick">
+    <span class="tag">5개 항목 한 번에:</span>
+    <button data-all="0">모두 칭찬해주세요</button>
+    <button data-all="1">모두 잘하고있어요</button>
+    <button data-all="2">모두 독려해주세요</button>
+    <button data-all="-1">선택 지우기</button>
+  </div>
+  <div class="row quick">
+    <button id="prev">◀ 이전 학생</button>
+    <button id="next">다음 학생 ▶</button>
+  </div>
+  <textarea id="copyBox" readonly></textarea>
+</section>
+</main>
+</div>
+<style>
+.tabs{display:flex;gap:6px;margin-top:12px}
+.tab{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.35);color:#fff;font-weight:700}
+.tab.on{background:#fff;color:var(--sky);border-color:#fff}
+#openCfg{background:#fff;color:var(--sky);border-color:#fff}
+.cfg{max-width:1100px;margin:0 auto;padding:18px max(3vw,14px) 60px}
+.cfg{display:grid;grid-template-columns:210px minmax(0,1fr);gap:18px;align-items:start}
+.cfg .nav{position:sticky;top:96px;display:flex;flex-direction:column;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px}
+.cfg .nav button{display:flex;align-items:center;gap:10px;text-align:left;border:0;background:none;font-weight:700;font-size:15px;color:var(--ink);min-height:44px}
+.cfg .nav button span{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:color-mix(in srgb,var(--sky) 14%,transparent);color:var(--sky);font-size:13px;flex:none}
+.cfg .nav button:hover{background:color-mix(in srgb,var(--sky) 8%,transparent)}
+.cfg .nav button.on{background:var(--sky);color:#fff}.cfg .nav button.on span{background:#fff;color:var(--sky)}
+.cfgbody{min-height:60vh}.cfgbody>.card{margin-bottom:12px}
+.pager{display:flex;justify-content:space-between;gap:8px;margin-top:4px}
+@media(max-width:800px){.cfg{grid-template-columns:1fr}.cfg .nav{position:static;flex-direction:row;overflow-x:auto;border-radius:10px}.cfg .nav button{flex:none;min-height:40px;padding:6px 10px}}
+.card{scroll-margin-top:90px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 4px;font-size:19px}
+.card .help{margin:0 0 12px;color:var(--mute);font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px 16px}
+.fld{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute)}
+.fld input,.fld textarea,.cfgt input,.cfgt select,.cfg textarea{font-size:16px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;width:100%}
+.cfg textarea{min-height:80px;line-height:1.5;resize:vertical}
+.cfgt{width:100%;border-collapse:collapse}
+.cfgt th{font-size:13px;color:var(--mute);text-align:left;padding:6px;border-bottom:1px solid var(--line);font-weight:500}
+.cfgt td{padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.cfgt td.n{width:3em;color:var(--mute);font-size:13px;text-align:right}
+.cfgt .w-s{width:5.5em}.cfgt .w-b{width:6.5em}
+.del{color:#c2361b;border-color:color-mix(in srgb,#c2361b 40%,var(--line))}
+.del.armed{background:#c2361b;color:#fff}
+.add{border-style:dashed;color:var(--sky);font-weight:700}
+.topics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px}
+.topic{border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px}
+.topic .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;color:var(--sky)}
+.cnt{font-size:13px;color:var(--mute);font-weight:500}
+@media(max-width:600px){.cfgt thead{display:none}.cfgt tr{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 0;border-bottom:1px solid var(--line)}.cfgt td{border:0;padding:0}.cfgt td.n{display:none}.cfgt td.full{grid-column:1/-1}}
+</style>
+<style>
+.cfgpage{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto}
+.cfgtop{position:sticky;top:0;z-index:3;background:#1d3557;color:#fff;padding:12px max(3vw,14px);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.cfgtop h1{margin:0;font-size:22px}.cfgtop p{margin:2px 0 0;font-size:14px;opacity:.9}
+.cfgtop .dirty{color:#ffd29a;font-weight:700}
+.cfgtop button{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.4);color:#fff}
+.cfgtop .pri{background:var(--acc);border-color:var(--acc)}
+.cfgtop .pri:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}
+.modal{position:fixed;inset:0;z-index:40;background:rgba(10,20,35,.55);display:grid;place-items:center;padding:16px}
+.modal>div{background:var(--panel);border-radius:14px;padding:20px;max-width:420px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.modal h3{margin:0 0 6px;font-size:18px}.modal p{margin:0 0 14px;color:var(--mute)}
+.modal .row{justify-content:flex-end}
+.upl span{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:8px;background:var(--sky);color:#fff;font-weight:700;cursor:pointer}
+.upl:focus-within span{outline:3px solid var(--acc)}
+.tpls{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-top:12px}
+.tplc{border:2px solid var(--line);border-radius:12px;padding:8px;display:grid;gap:6px;align-content:start}
+.tplc.on{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 25%,transparent)}
+.tplc em{font-style:normal;font-size:12px;font-weight:700;color:#fff;background:var(--acc);border-radius:99px;padding:2px 8px;justify-self:start}
+.tplc input{font-size:14px;min-height:36px;border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:transparent;color:var(--ink)}
+.tplc .row{margin:0;gap:4px}.tplc .row button{font-size:13px;min-height:36px;padding:4px 8px}
+.tpl{padding:0;border:0;background:none;min-height:0}
+.thumb{display:block;width:100%;aspect-ratio:210/297;object-fit:cover;object-position:top;border:1px solid var(--line);border-radius:6px;background:#fff}
+.thumb.def{display:grid;place-content:center;text-align:center;gap:4px;color:#1c4f8f;border:4px double #111}
+.thumb.def small{color:#555;font-size:12px}
+.tname{font-weight:700;font-size:14px;display:flex;gap:6px;align-items:center}
+.tpled{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.tpled h3{margin:0 0 4px;font-size:17px}
+.edwrap{position:relative;overflow:hidden;max-width:794px;margin:8px auto}
+.edpg{box-shadow:0 6px 20px rgba(0,0,0,.15)}
+.edpg .box{position:absolute;border:2px solid #1e6be6;background:rgba(30,107,230,.12);cursor:move;touch-action:none;border-radius:2px}
+.edpg .box span{position:absolute;left:0;top:-15pt;font:600 9pt "Noto Sans KR",sans-serif;color:#fff;background:#1e6be6;padding:1pt 4pt;border-radius:3px;white-space:nowrap;pointer-events:none}
+.edpg .box:focus,.edpg .box.drag{outline:none;border-color:var(--acc);background:rgba(255,122,26,.15)}
+.edpg .box:focus span,.edpg .box.drag span{background:var(--acc)}
+.edpg .rs{position:absolute;right:-6px;bottom:-6px;width:12px;height:12px;background:#1e6be6;border:2px solid #fff;border-radius:2px;cursor:nwse-resize}
+.edpg .gg{position:absolute;inset:0;display:grid;pointer-events:none}.edpg .gg b{border:1px dashed rgba(30,107,230,.7)}
+.imp td{vertical-align:top;font-size:14px}.imp small{color:var(--mute)}.imp small.warn{color:#b4531a;font-weight:700}.imp small.ok{color:var(--ok);font-weight:700}.imp tr.done{opacity:.55}.imp td.cm{min-width:14em;font-size:13px;color:var(--mute)}.imp select{min-width:10em}.newg{margin-top:6px;display:grid;gap:3px}.imp small.nb{color:#1d4f91;font-weight:700}.imp td.nw{white-space:nowrap}.ibs{display:grid;grid-template-columns:repeat(2,max-content);gap:3px 4px}.ib{font-size:12px;white-space:nowrap;border-radius:99px;padding:1px 7px;background:color-mix(in srgb,var(--mute) 15%,transparent)}.ib.l0{background:#d7f0df;color:#145c32}.ib.l1{background:#dbe8fb;color:#1d4f91}.ib.l2{background:#fde5d3;color:#8a3c0c}.ib.q{color:var(--mute)}.imp th:nth-child(2){min-width:11em}.imp th:nth-child(3){min-width:15em}.imp td select{width:100%}
+.trrow{display:grid;grid-template-columns:8em 11em minmax(0,1fr) auto;gap:8px;align-items:start;padding:8px 0;border-bottom:1px solid var(--line)}
+.trrow textarea{min-height:64px}
+@media(max-width:760px){.trrow{grid-template-columns:1fr 1fr}.trrow textarea{grid-column:1/-1}}
+</style>
+<div class="cfgpage" id="cfgPage" hidden role="region" aria-label="교사 설정 시트">
+ <header class="cfgtop"><div><h1>교사 설정 시트</h1><p id="cfgState"></p></div>
+  <div class="row" style="margin:0"><button class="pri" id="cfgSave">저장</button><button id="cfgUndo">저장 전으로 되돌리기</button><button id="cfgClose">← 결과표로 돌아가기</button></div></header>
+ <section class="cfg" id="cfgView"></section>
+</div>
+<div class="modal" id="leaveBox" hidden><div role="dialog" aria-modal="true" aria-labelledby="leaveT"><h3 id="leaveT">저장하지 않은 변경 사항이 있습니다</h3><p>결과표로 돌아가기 전에 저장할까요?</p>
+ <div class="row"><button id="lvStay">계속 편집</button><button class="del" id="lvDrop">저장 안 하고 나가기</button><button class="pri" id="lvSave">저장하고 나가기</button></div></div></div>
+
+<div id="printArea"></div>
+<div class="toast" id="toast"></div>
+
+<style>
+@media print{
+  @page{size:A4;margin:0}
+  html,body{background:#fff!important;margin:0}
+  .top,.wrap,.toast,#measure{display:none!important}
+  #printArea{display:block!important}
+  #printArea .pg{box-shadow:none;transform:none!important;break-after:page;page-break-after:always}
+  #printArea .pg:last-child{break-after:auto;page-break-after:auto}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+#printArea{display:none}
+</style>
+
+<script>
+{
+const ROSTER={
+ A:[[1,1,'이로운'],[1,1,'한다권'],[1,2,'문유주'],[1,2,'송윤찬'],[1,3,'강유준'],[1,3,'김연우'],[1,4,'고은우'],[1,8,'천준서'],[1,9,'박재영'],[1,11,'문시후'],[1,11,'정이든'],[1,12,'김예찬'],[1,12,'모주완'],[2,3,'정찬우'],[2,9,'송연준'],[2,10,'양준석']],
+ B:[[1,1,'손우찬'],[1,2,'김유하'],[1,3,'강시우'],[1,5,'김서아'],[1,9,'이시호'],[1,12,'박재준'],[2,1,'박정운'],[2,2,'김주안'],[2,4,'박서아'],[2,9,'구태하'],[3,8,'장설호']]
+};
+const MONTHS=[8,9,10,11,12];
+let LEVELS,QS,T;
+// 2학기 학습내용 — 초등학생 눈높이의 쉬운 말 (c: 배운 주제, h: 활동 이름, t: 과제 활동, f: 알게 된 내용)
+const T0=[
+ {c:'날개 모양에 따라 달라지는 글라이더',h:['여러 날개 모양 글라이더 날리기','날개 모양 비교하기'],t:['날개 모양을 바꿔 가며 글라이더를 날리고 어느 것이 더 멀리 나는지 비교하는','네모, 세모 등 여러 모양의 날개를 달아 날려 보는'],f:'날개 모양에 따라 비행기가 빠르게 날기도 하고 천천히 오래 날기도 한다는 것'},
+ {c:'항공모함이 하는 일',h:['거대한 항공모함 만들기','항공모함 만들기'],t:['커다란 항공모함을 부품에 맞춰 조립하는','비행기가 뜨고 내리는 넓은 갑판까지 갖춘 항공모함을 완성하는'],f:'항공모함이 바다 위에서 비행기가 뜨고 내릴 수 있는 움직이는 공항이라는 것'},
+ {c:'비행기의 속도를 줄여 주는 장치',h:['P-38 라이트닝 날리기','P-38 라이트닝 만들기'],t:['몸통이 두 개인 P-38 라이트닝을 만들어 날려 보는','P-38 라이트닝의 날개와 몸통을 정확히 맞춰 붙이는'],f:'P-38 라이트닝처럼 공기를 일부러 막아서 비행기의 속도를 줄이는 장치가 있다는 것'},
+ {c:'바퀴와 마찰력',h:['호박마차 볼링 게임','호박마차 만들기'],t:['모터와 건전지를 연결해 호박마차를 완성하는','호박마차를 굴려 볼링 핀을 쓰러뜨리는'],f:'바퀴가 있으면 무거운 물건도 쉽게 옮길 수 있다는 것'},
+ {c:'상어처럼 매끈한 몸통 모양',h:['상어 글라이더 날리기','상어 글라이더 만들기'],t:['상어 글라이더를 만들어 무게중심을 맞춰 날려 보는','상어 글라이더의 날개를 조정하며 멀리 날려 보는'],f:'상어처럼 앞은 둥글고 뒤로 갈수록 가늘어지는 몸통이 공기를 잘 가르며 나아간다는 것'},
+ {c:'드론으로 하는 스포츠',h:['드론 볼링 미션','드론 장애물 통과 미션','드론 제자리 비행 연습'],t:['슈팅스카이 드론을 조종기와 연결하고 제자리에 띄우는','슈팅스카이 드론으로 장애물 사이를 지나가는','슈팅스카이 드론으로 볼링 핀을 쓰러뜨리는'],f:'드론을 조종기와 연결해 제자리에 띄우고 장애물을 지나 볼링 핀까지 쓰러뜨리며 드론으로도 스포츠를 할 수 있다는 것'},
+ {c:'새의 날갯짓',h:['날개치기 새 날리기','날개치기 새 만들기'],t:['날개치기 새를 만들어 날갯짓으로 날려 보는','날개치기 새의 날개를 연결해 위아래로 움직이게 하는'],f:'새처럼 날개를 위아래로 움직이면 하늘로 떠오르고 앞으로 나아갈 수 있다는 것'}
+];
+// ── 강사의견 문장 재료 (초등 눈높이) ──
+// 학습내용 이름이 들어가는 문장 (학생당 1~2개 활동만 자연스럽게 언급)
+const OPEN=[
+ "{n} 학생은 2학기 드론항공 수업에서 {c1}, {c2}, {c3} 등을 배우며 하늘을 나는 원리를 직접 만들고 날려 보며 알아보았습니다.",
+ "{n} 학생은 {h1}, {h2} 등 여러 가지 만들기와 날리기 활동에 참여하였습니다.",
+ "{n} 학생은 이번 학기에 {f1}을/를 배우고, {h2} 활동도 해 보았습니다.",
+ "{n} 학생은 {c1}, {c2} 등을 배우고, 직접 만든 작품으로 배운 내용을 확인해 보았습니다.",
+ "{n} 학생은 2학기 동안 {h1}부터 {h2}까지 다양한 활동을 하며 하늘을 나는 것에 대해 많이 알게 되었습니다.",
+ "{n} 학생은 2학기에 {c1}, {c2}, {c3}을/를 차례로 배우며 손으로 만들고 눈으로 확인하는 수업을 경험하였습니다."
+];
+// 항목별 문장 조각 — [0]칭찬: 과거형 어간(…했/었/았), [1]잘하고있어요: 잘한 점(…지만) + 아쉬운 점 + 발전 방법, [2]독려: 어려운 점 + 지도·응원
+const PIECE=[
+ { // 1. 활동 시간
+  lead:["","매 시간 ","2학기 내내 ","수업마다 "],
+  good:["시간 약속을 잘 지켰","한 번도 빠지지 않고 수업에 참여했","수업이 시작되기 전에 먼저 와서 자리를 지켰","늦는 날 없이 꾸준히 나왔","쉬는 시간이 끝나면 바로 자리로 돌아와 준비했","수업 시간을 소중하게 여기는 모습을 보여 주었"],
+  ok:["대체로 수업 시간을 잘 지켰", "정해진 시간에 꾸준히 참여했", "수업에 성실하게 나왔", "대부분의 수업에 늦지 않게 참여했"],
+  weak:[["가끔 수업 시작에 조금 늦을 때가 있어,", ["5분만 일찍 오는 습관을 들이면", "시작 시간을 스스로 챙기는 연습을 하면"]], ["쉬는 시간 뒤 자리로 돌아오는 것이 늦어질 때가 있어,", ["시계를 보며 미리 자리에 앉는 습관을 기르면", "쉬는 시간이 끝나기 전에 돌아오는 연습을 하면"]], ["시작 설명을 놓칠 때가 있어,", ["조금 일찍 와서 설명을 처음부터 들으면", "수업 전에 미리 자리에 앉는 습관을 들이면"]]],
+  bad:[["수업 시작에 늦는 날이 종종 있어,", ["시간을 지키는 습관을 함께 길러 가겠습니다.", "정해진 시간에 올 수 있도록 가정에서도 함께 살펴봐 주세요."]], ["수업을 빠지거나 늦는 날이 있어,", ["빠지지 않고 참여할 수 있도록 가정에서도 함께 챙겨 주세요.", "꾸준히 참여하는 습관을 함께 길러 가겠습니다."]], ["시작 설명을 놓치는 날이 있어,", ["제시간에 와서 처음부터 설명을 들을 수 있도록 응원하겠습니다.", "시간 약속을 지킬 수 있도록 꾸준히 도와주겠습니다."]]]},
+ { // 2. 준비
+  lead:["","만들기 전마다 ","늘 ","수업 때마다 "],
+  good:["교재와 준비물을 빠짐없이 챙겨 왔","설명서를 먼저 꼼꼼히 읽었","부품을 종류별로 정리해 두고 활동을 시작했","필요한 도구를 미리 꺼내 두는 준비성을 보여 주었","자기 자리를 깨끗하게 정리하며 활동을 준비했","다음 활동을 미리 물어보며 마음의 준비를 했"],
+  ok:["준비물을 대체로 잘 챙겨 왔", "교재를 펴 놓고 활동을 준비했", "필요한 물건을 챙겨 활동에 참여했", "활동 준비를 성실하게 했"],
+  weak:[["가끔 준비물을 빠뜨릴 때가 있어,", ["전날 가방을 미리 챙기는 습관을 들이면", "준비물 목록을 스스로 확인해 보면"]], ["부품을 찾느라 시간이 걸릴 때가 있어,", ["부품을 먼저 펼쳐 놓고 시작하면", "부품을 종류별로 나누어 두는 습관을 기르면"]], ["설명서를 읽지 않고 바로 시작할 때가 있어,", ["설명서를 먼저 살펴보는 습관을 기르면", "만들기 전에 순서를 한 번 확인하면"]]],
+  bad:[["준비물을 챙기지 못한 날이 있어,", ["준비물을 스스로 챙기는 습관을 함께 길러 가겠습니다.", "가정에서도 준비물을 함께 확인해 주시면 큰 도움이 됩니다."]], ["부품을 찾느라 활동 시작이 늦어질 때가 많아,", ["부품을 미리 정리하는 방법부터 차근차근 연습하겠습니다.", "활동 전 정리 습관을 기를 수 있도록 도와주겠습니다."]], ["책상 정리가 덜 된 채 활동을 시작할 때가 있어,", ["활동 전 정리부터 차근차근 연습해 보면 좋겠습니다.", "스스로 준비하는 힘을 키울 수 있도록 도와주겠습니다."]]]},
+ { // 3. 흥미
+  lead:["","새로운 활동을 할 때마다 ","특히 ","수업 내내 "],
+  good:["눈을 반짝이며 즐겁게 참여했","궁금한 것을 손 들어 적극적으로 질문했","배운 원리를 친구들에게 신나게 설명해 주었","더 잘 날리기 위해 여러 방법을 스스로 시도해 보았","{h} 시간에는 누구보다 즐겁게 활동했","작품이 움직일 때마다 크게 기뻐하며 몰입했"],
+  ok:["활동에 관심을 갖고 즐겁게 참여했", "{h} 시간에 즐겁게 참여했", "선생님의 질문에 열심히 대답했", "친구들과 함께 즐겁게 활동했"],
+  weak:[["궁금한 점을 마음속에만 담아 둘 때가 있어,", ["손을 들어 질문해 보는 연습을 하면", "궁금한 것을 한 가지씩 물어보면"]], ["좋아하는 활동에만 관심을 보일 때가 있어,", ["새로운 활동에도 먼저 도전해 보면", "모든 활동에 같은 관심을 보이면"]], ["자기 생각을 말하는 것을 조금 어려워해,", ["자기 생각을 한 문장씩 발표해 보면", "친구들 앞에서 말하는 경험을 늘리면"]]],
+  bad:[["활동에 대한 관심이 아직은 들쭉날쭉해,", ["{h}처럼 즐거워했던 활동을 계기로 흥미를 키워 가겠습니다.", "집에서도 수업 이야기를 물어봐 주시면 흥미가 더 커질 것입니다."]], ["처음 보는 활동에는 망설이는 모습이 있어,", ["작은 성공을 자주 경험할 수 있도록 도와주겠습니다.", "쉬운 단계부터 차근차근 자신감을 쌓아 가면 좋겠습니다."]], ["흥미를 오래 이어 가기 어려워할 때가 있어,", ["좋아하는 활동부터 집중하는 시간을 조금씩 늘려 가겠습니다.", "{h}처럼 즐거워했던 활동으로 흥미를 이어 가도록 돕겠습니다."]]]},
+ { // 4. 태도
+  lead:["","활동하는 동안 ","언제나 ","수업 시간마다 "],
+  good:["선생님의 설명을 끝까지 집중해서 들었","안전 약속을 잘 지키며 차분하게 활동했","어려워하는 친구를 먼저 도와주었","차례를 지키며 친구들과 사이좋게 활동했","바른 자세로 진지하게 수업에 참여했","도구를 조심스럽게 다루며 안전하게 활동했"],
+  ok:["바른 태도로 성실하게 활동했", "안전 약속을 지키며 참여했", "선생님의 안내를 잘 따랐", "친구들과 사이좋게 활동했"],
+  weak:[["가끔 집중이 흐트러질 때가 있어,", ["설명을 끝까지 듣는 연습을 하면", "선생님 말씀에 귀 기울이는 시간을 늘려 가면"]], ["신이 나면 목소리가 커질 때가 있어,", ["활동 중에 차분함을 조금 더 유지하면", "작은 목소리로 이야기하는 연습을 하면"]], ["차례를 기다리는 것을 어려워할 때가 있어,", ["친구의 차례를 기다려 주는 연습을 하면", "순서를 지키는 연습을 조금 더 하면"]]],
+  bad:[["설명을 들을 때 집중하기 어려워할 때가 많아,", ["집중하는 시간을 조금씩 늘려 갈 수 있도록 지도하겠습니다.", "가정에서도 바른 수업 태도를 함께 격려해 주세요."]], ["활동 중에 자리를 자주 벗어나는 모습이 있어,", ["자리에서 차분하게 활동하는 경험을 쌓도록 꾸준히 도와주겠습니다.", "바른 수업 태도를 기를 수 있도록 가정에서도 함께 격려해 주세요."]], ["안전 약속을 잊을 때가 있어,", ["안전 약속을 함께 다시 확인하며 지도하겠습니다.", "활동 전마다 안전 약속을 떠올리도록 꾸준히 도와주겠습니다."]]]},
+ { // 5. 과제
+  lead:["","","스스로 ",""],
+  good:["{t} 과제를 시간 안에 꼼꼼하게 완성했","막히는 부분도 방법을 찾아 끝까지 해결했","{t} 과제를 가장 먼저 마치고 친구들을 도와주었","완성한 작품이 더 잘 움직이도록 직접 고쳐 보았","설명서를 차례대로 따라가며 튼튼한 작품을 완성했","주어진 과제를 정해진 시간 안에 빠짐없이 마무리했"],
+  ok:["{t} 과제를 시간 안에 마무리했", "주어진 과제를 성실하게 완성했", "설명서를 보며 차근차근 과제를 해결했", "과제를 끝까지 해냈"],
+  weak:[["마무리 점검을 건너뛸 때가 있어,", ["끝내기 전에 한 번 더 살펴보면", "완성 후 꼼꼼히 점검하는 습관을 기르면"]], ["서두르다 작은 부분을 놓칠 때가 있어,", ["서두르지 않고 순서를 확인하면", "한 단계씩 천천히 맞춰 나가면"]], ["막히는 부분에서 도움을 기다릴 때가 있어,", ["스스로 해결해 보는 시간을 늘리면", "설명서를 다시 보며 먼저 시도해 보면"]]],
+  bad:[["과제를 시간 안에 마치기 어려워할 때가 있어,", ["단계를 나누어 하는 방법을 함께 연습하겠습니다.", "순서를 차근차근 익히면 충분히 잘 해낼 수 있습니다."]], ["만들기 순서를 헷갈려 할 때가 있어,", ["설명서를 함께 보며 순서를 익히도록 돕겠습니다.", "한 단계씩 해내는 경험으로 자신감을 키워 가겠습니다."]], ["{t} 과제에서 도움이 필요한 부분이 있어,", ["한 단계씩 해내는 경험으로 자신감을 키워 가겠습니다.", "끝까지 포기하지 않는 모습을 가정에서도 많이 칭찬해 주세요."]]]}
+];
+const GROW_END=["더 좋아질 것입니다.","한층 더 성장할 것입니다.","더욱 멋진 모습이 될 것입니다.","한 단계 더 발전할 수 있을 것입니다.","훨씬 좋아질 것입니다."];
+const CLOSE=[
+ ["{h}에서 보여 준 열정과 성실함을 크게 칭찬합니다.","앞으로도 하늘을 향한 꿈을 마음껏 키워 가기를 응원합니다.","다음 학기에도 멋진 활약을 기대하겠습니다.","{h} 때처럼 반짝이는 모습을 계속 보여 줄 것이라 믿습니다.","배우는 즐거움을 아는 {n} 학생의 앞날이 정말 기대됩니다.","지금처럼 즐겁게 배워 간다면 더 크게 자랄 것이라 믿습니다."],
+ ["지금처럼 꾸준히 참여하면 더 멋진 실력을 보여 줄 것이라 기대합니다.","조금씩 쌓아 가는 경험이 큰 힘이 되리라 믿습니다.","아쉬운 부분을 하나씩 채워 가는 모습을 응원하겠습니다.","{h}에서 보여 준 가능성을 앞으로도 키워 가기를 바랍니다.","가정에서도 {n} 학생의 노력을 많이 칭찬해 주세요.","다음 활동에서 한 뼘 더 자란 모습을 기대하겠습니다."],
+ ["작은 성공을 하나씩 쌓아 갈 수 있도록 가정에서도 많이 칭찬하고 격려해 주세요.","자신감을 키워 갈 수 있도록 앞으로도 세심하게 지도하겠습니다.","{h} 이야기를 집에서도 함께 나누며 격려해 주시면 큰 힘이 될 것입니다.","한 걸음씩 성장할 수 있도록 곁에서 함께 응원하겠습니다.","조금씩 나아지는 {n} 학생의 모습을 기대하며 꾸준히 돕겠습니다."]
+];
+const KEY='dronResult2026v7';
+const LOGO='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCACQAXwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9U6KKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiisLx1400L4deENV8b+JppY9M0e2a5uGhiMjlRwAqjqSSAOg55IGTQB86/t1fHGPwR4Ui+FWlWen3mp+LLSR70XlsbhLWwDbfM8sjaWYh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XUtR1BdRnhGFZrOC4Fvbg26y7mz5MbSHazjKoqfL2k/8EuPi9aPcRt+0j4l063imgOhpZeJbljpEUcdgIUbNuv2kwSWlqyMn2cMNEtAqwG5Dad+kdFAH5dXv/BHnxVr97fz+I/iys6TmC3053vmuJtNsUtoYYrdme1H2jyMlUZRbh4NMihCwC+Lad0Wk/wDBLj4vWj3EbftI+JdOt4poDoaWXiW5Y6RFHHYCFGzbr9pMElpasjJ9nDDRLQKsBuQ2nfpHRQB8d/sc/sT+O/2bviTqvjTxd8SLnxPYXWkSaVo9jLrE1z/Y0DppoMR3wIty+2xithOotwIdOtiIcTeVaQf8FDf2KPG37Wcfg+++HWr6bY6toBuYbhtb8QXUFgLeTaf3dmlrcIZyd379TEyhVDecPL8n7LooA/LXw7+xl/wU48NaX4c0bQ/jl4esrfSbS88LafIdYkafR9KCXQAE4tvMW1mxDtEJ89SdPLKv2CE2/LfED/gnF+3f8WYfDFl478deEb2x0J77RdIspNUaG00S08+5l88W0Vv5S28vl26xLAu9ImtYGghiiIt/1zooA8p/ZY+FOs/A/wCAHg74U+IbXQYNS8PWktvcjQprmWyd2nkkMiNc/vSz7975wA7OFCoFA9WoooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP//Z';
+// ── 학생 모습 버튼 (방과후 교실에서 볼 수 있는 모습) ──
+const DEF_TRAITS=()=>[
+ ['수업 참여','발표를 잘해요',["자기 생각을 또박또박 발표하며 수업 분위기를 밝게 만들었습니다.","손을 번쩍 들고 발표하는 모습을 자주 보여 주었습니다."]],
+ ['수업 참여','질문이 많아요',["궁금한 것이 생기면 바로 질문하며 배움을 넓혀 갔습니다.","\"왜 그럴까요?\" 하고 묻는 질문이 많아 수업을 더 풍성하게 만들었습니다."]],
+ ['수업 참여','집중력이 좋아요',["한번 만들기를 시작하면 끝까지 몰입하는 집중력이 돋보였습니다.","주변이 시끄러워도 자기 활동에 끝까지 집중하는 힘이 있습니다."]],
+ ['수업 참여','손재주가 좋아요',["섬세한 손놀림으로 작은 부품도 정확하게 붙였습니다.","손끝이 야무져 작품을 깔끔하고 튼튼하게 완성했습니다."]],
+ ['수업 참여','창의적이에요',["설명서에 없는 자신만의 아이디어를 더해 작품을 꾸몄습니다.","남다른 생각으로 날개 모양과 꾸미기를 새롭게 바꾸어 보았습니다."]],
+ ['수업 참여','드론 조종을 잘해요',["드론을 침착하게 조종하는 솜씨가 돋보였습니다.","조종기를 다루는 실력이 빠르게 늘어 어려운 미션도 척척 해냈습니다."]],
+ ['수업 참여','실패해도 다시 도전해요',["작품이 잘 날지 않아도 포기하지 않고 다시 고쳐 날려 보았습니다.","실패한 까닭을 스스로 찾아 다시 도전하는 모습이 멋졌습니다."]],
+ ['친구 관계','친구를 잘 도와줘요',["만들기를 어려워하는 친구 옆에서 차근차근 도와주었습니다.","친구가 막히면 먼저 다가가 방법을 알려 주는 따뜻한 마음을 지녔습니다."]],
+ ['친구 관계','협동을 잘해요',["모둠 활동에서 친구들과 역할을 나누어 사이좋게 협력했습니다.","친구들과 힘을 모아 미션을 해결하는 협동심이 뛰어났습니다."]],
+ ['친구 관계','앞장서서 이끌어요',["모둠을 이끌며 친구들의 의견을 모으는 모습이 듬직했습니다.","활동 때마다 앞장서서 친구들을 이끄는 리더십을 보여 주었습니다."]],
+ ['친구 관계','예의가 발라요',["선생님과 친구들에게 늘 바르고 고운 말을 사용했습니다.","인사를 잘하고 예의 바른 태도로 모두에게 좋은 본보기가 되었습니다."]],
+ ['친구 관계','분위기를 밝게 해요',["밝은 웃음으로 교실 분위기를 즐겁게 만들었습니다.","늘 웃는 얼굴로 친구들에게 즐거운 기운을 나누어 주었습니다."]],
+ ['친구 관계','다른 학년과 잘 어울려요',["다른 학년 친구들과도 금세 친해져 함께 즐겁게 활동했습니다.","형, 누나, 동생들과도 잘 어울리며 함께 배우는 즐거움을 알아 갔습니다."]],
+ ['생활 습관','정리정돈을 잘해요',["활동이 끝나면 자기 자리와 공용 도구까지 깨끗이 정리했습니다.","쓰고 난 부품과 도구를 제자리에 정리하는 습관이 잘 잡혀 있습니다."]],
+ ['생활 습관','뒷정리를 도와줘요',["뒷정리 시간에 먼저 나서서 친구들의 정리를 도와주었습니다.","수업이 끝나면 교실 정리를 스스로 도와 주는 고마운 학생입니다."]],
+ ['생활 습관','안전을 잘 지켜요',["드론과 도구를 다룰 때 안전 수칙을 스스로 챙겼습니다.","친구들에게도 안전 약속을 일러 줄 만큼 안전 의식이 높습니다."]],
+ ['생활 습관','재료를 아껴 써요',["부품과 재료를 아껴 쓰는 모습이 훌륭했습니다.","남은 재료를 소중히 모아 두는 알뜰한 습관을 지녔습니다."]],
+ ['성장','실력이 많이 늘었어요',["학기 초보다 만들기 실력이 눈에 띄게 늘었습니다.","처음보다 손놀림이 훨씬 능숙해져 혼자서도 작품을 완성할 수 있게 되었습니다."]],
+ ['성장','끈기가 있어요',["어려운 단계에서도 끝까지 포기하지 않고 노력했습니다.","시간이 걸려도 끝까지 해내려는 끈기가 돋보였습니다."]],
+ ['성장','자신감이 생겼어요',["처음에는 조심스러웠지만 점점 자신감 있게 활동에 참여했습니다.","학기 말에는 먼저 손을 들 만큼 자신감이 커졌습니다."]],
+ ['보완할 점','장난이 많아요',["가끔 장난이 지나칠 때가 있어, 활동에 집중하는 연습을 함께하고 있습니다.","즐거운 마음이 장난으로 이어질 때가 있어, 차분하게 활동하도록 지도하고 있습니다."]],
+ ['보완할 점','뒷정리를 잊어요',["뒷정리를 깜빡할 때가 있어, 스스로 정리하는 습관을 기르면 좋겠습니다.","활동 뒤 정리를 잊을 때가 있어, 마무리까지 챙기는 연습을 함께하겠습니다."]],
+ ['보완할 점','서두르는 편이에요',["빨리 끝내려는 마음에 서두를 때가 있어, 천천히 확인하는 연습이 필요합니다.","급한 마음에 순서를 건너뛸 때가 있어, 한 단계씩 확인하도록 돕겠습니다."]],
+ ['보완할 점','수줍음이 많아요',["아직은 수줍음이 많아, 자신 있게 의견을 말해 보는 경험을 늘려 가겠습니다.","부끄러움이 많은 편이라, 작은 발표부터 자신감을 키워 가도록 돕겠습니다."]],
+ ['보완할 점','친구와 다툼이 있어요',["친구와 의견이 다를 때 부드럽게 말하는 연습을 함께하고 있습니다.","친구와 부딪힐 때가 있어, 서로 양보하는 방법을 함께 배워 가고 있습니다."]],
+ ['보완할 점','도구를 조심해야 해요',["도구를 다룰 때 조금 더 조심하는 습관이 필요합니다.","가위와 칼 같은 도구를 쓸 때 안전에 더 신경 쓰도록 지도하겠습니다."]]
+].map(([cat,label,s],i)=>({id:'t'+(i+1),cat,label,s}));
+
+function traitSentence(idx,id){const s=S.list[idx];s.tsent=s.tsent||{};const tr=(S.cfg.traits||[]).find(t=>t.id===id);if(!tr||!tr.s||!tr.s.length)return '';
+ if(s.tsent[id]&&tr.s.includes(s.tsent[id]))return s.tsent[id];
+ const cnt=x=>S.list.reduce((a,o,i)=>a+(i!==idx&&o.tsent&&o.tsent[id]===x?1:0),0);
+ const opts=shuffle(Math.random,tr.s).sort((a,b)=>cnt(a)-cnt(b));
+ return s.tsent[id]=opts[0]}
+// 학생 모습 문장을 어울리는 항목 뒤에 넣고, 강사의견 칸(10pt 이상)에 맞게 줄임
+const ANCHOR={'수업 참여':[2,4],'친구 관계':[3],'생활 습관':[1,3],'성장':[4,2]};
+const FIT_MIN=10;
+function fits(text){const m=$('mtx');if(!m)return true;measureBox();m.textContent=text;m.style.fontSize=FIT_MIN+'pt';return m.scrollHeight<=m.clientHeight+1}
+const SHORT_OPEN=["{n} 학생은 2학기 드론항공 수업에 꾸준히 참여하며 하늘을 나는 원리를 즐겁게 배웠습니다.","{n} 학생은 2학기 동안 여러 비행 작품을 직접 만들고 날려 보며 즐겁게 배웠습니다.","{n} 학생은 2학기 드론항공 수업에서 만들고 날리는 활동을 즐겁게 경험하였습니다."];
+function shortenCompound(t){if(t.includes('지만')||!/습니다\.$/.test(t))return t;const i=t.indexOf('고, ');if(i<1)return t;
+ const c=t.charCodeAt(i-1);if(c<0xAC00||c>0xD7A3||(c-0xAC00)%28!==20)return t;return t.slice(0,i)+'습니다.'}
+function compose(idx){const s=S.list[idx],n=s.name;const base=s.base||[];
+ const tags=(s.btag&&s.btag.length===base.length)?s.btag:base.map((_,j)=>({k:j===0?'open':(j===base.length-1&&base.length>1?'close':'x')}));
+ let P=base.map((t,j)=>({...tags[j],t}));
+ const trs=(s.traits||[]).map(id=>({id,tr:(S.cfg.traits||[]).find(t=>t.id===id)})).filter(x=>x.tr);
+ const conn=['또한 ','',"그리고 "];let ci=idx;
+ trs.forEach(({id,tr})=>{let t=traitSentence(idx,id);if(!t)return;const warn=tr.cat==='보완할 점';let pos=-1;
+  let before=false;
+  if(!warn)for(const a of (ANCHOR[tr.cat]||[])){let j=-1;P.forEach((p,k)=>{if(p.k==='item'&&p.i===a)j=k});if(j>=0){if(P[j].v>=1){pos=j;while(pos>0&&P[pos-1].k==='trait')pos--;before=true}else{pos=j+1;while(P[pos]&&P[pos].k==='trait')pos++}break}}
+  if(pos<0){pos=P.findIndex(p=>p.k==='close');if(pos<0)pos=P.length}
+  if(/^[가-힣]/.test(t)){const prev=P[pos-1];
+   if(warn){const but=P.some(p=>/^(다만|한편)/.test(p.t));t=(but?'또 ':'다만, ')+t}
+   else if(!before&&prev&&prev.k==='item'&&prev.v===0&&!/^(또한|그리고)/.test(prev.t)){t=conn[ci++%conn.length]+t}}
+  P.splice(pos,0,{k:'trait',t})});
+ const txt=()=>P.map(p=>p.t).join(' ');
+ if(!s.manual&&!fits(txt())){
+  P=P.filter(p=>p.k!=='learn');                                     // 1) 배운 내용 덧문장 빼기
+  const pr=[0,1,3,2,4];
+  for(const i of pr){if(fits(txt()))break;P.forEach(p=>{if(p.k==='item'&&p.i===i&&!p.named)p.t=shortenCompound(p.t)})} // 2) 두 문장 이은 칭찬을 한 문장으로
+  if(!fits(txt())){const o=P.find(p=>p.k==='open');if(o&&o.t.length>48)o.t=fixJosa(SHORT_OPEN[idx%SHORT_OPEN.length].split('{n}').join(n))} // 3) 첫 문장 짧게
+  let dropped=0;for(const i of pr){if(fits(txt())||dropped>=2)break;           // 4) 모습 버튼과 겹치지 않는 칭찬 문장 1~2개 빼기
+   const j=P.findIndex((p,k)=>p.k==='item'&&p.i===i&&p.v===0&&!p.named&&k>0&&!(P[k+1]&&P[k+1].k==='trait'));if(j>=0){P.splice(j,1);dropped++}}
+  for(const i of pr){if(fits(txt()))break;                                      // 5) '잘하고있어요' 문장은 아쉬운 점+발전 방법만 남기기
+   P.forEach(p=>{if(p.k==='item'&&p.i===i&&p.v===1&&!p.named&&/지만 /.test(p.t))p.t=p.t.replace(/^.*?지만 /,'')})}
+  if(!fits(txt())){const h=P.findIndex(p=>p.k==='head');if(h>=0&&P.some((p,k)=>k!==h&&p.k==='open')===false)P[h]={k:'open',t:fixJosa(SHORT_OPEN[idx%SHORT_OPEN.length].split('{n}').join(n))}} // 6) 장면·성장 첫 문장도 짧게
+  for(const i of pr){if(fits(txt()))break;                                      // 7) 남은 칭찬 문장 더 빼기
+   const j=P.findIndex((p,k)=>p.k==='item'&&p.i===i&&p.v===0&&!p.named&&k>0);if(j>=0)P.splice(j,1)}
+ }
+ s.parts=P.map(p=>p.t);return s.parts.join(' ')}
+function renderTraits(){const box=$('traitBox');const s=S.list[S.cur];if(!box)return;if(!s){box.innerHTML='';return}
+ const tr=S.cfg.traits||[],cats=[...new Set(tr.map(t=>t.cat||'기타'))],on=new Set(s.traits||[]);
+ box.innerHTML=`<h2>학생 모습 더하기 <span class="cnt">${on.size?on.size+'개 선택':'5개 항목 외에 교실에서 본 모습을 눌러 강사의견에 넣으세요'}</span></h2>
+ ${cats.map(c=>`<div class="tcat"><b>${esc(c)}</b><div class="chips">${tr.filter(t=>(t.cat||'기타')===c).map(t=>`<button class="chip${on.has(t.id)?' on':''}${c==='보완할 점'?' warn':''}" data-tr="${esc(t.id)}" aria-pressed="${on.has(t.id)}">${on.has(t.id)?'✓ ':''}${esc(t.label)}</button>`).join('')}</div></div>`).join('')}
+ <p class="tag">누르면 강사의견 마무리 문장 앞에 들어가고, 다시 누르면 빠집니다. 의견이 칸을 넘치지 않도록 덜 중요한 문장을 줄여서 맞춥니다. 직접 고친 의견에는 마지막 문장 앞에 들어갑니다. 버튼 종류와 문장은 교사 설정 시트에서 바꿀 수 있습니다.</p>`}
+function toggleTrait(id){const idx=S.cur,s=S.list[idx];s.traits=s.traits||[];s.tsent=s.tsent||{};
+ if(!s.manual&&!s.base)s.base=(s.parts&&s.parts.length?s.parts:splitParts(s.comment)).filter(p=>!Object.values(s.tsent).includes(p));
+ if(s.traits.includes(id)){s.traits=s.traits.filter(x=>x!==id);const t=s.tsent[id];
+  if(s.manual&&t){s.comment=s.comment.split(' '+t).join('').split(t).join('').trim();s.parts=splitParts(s.comment)}
+  delete s.tsent[id]}
+ else{s.traits.push(id);const t=traitSentence(idx,id);if(s.manual){const ps=splitParts(s.comment);if(ps.length>1)ps.splice(ps.length-1,0,t);else ps.push(t);s.comment=ps.join(' ')}}
+ if(!s.manual)s.comment=compose(idx);
+ save();renderSide();renderSheet();
+ const b=document.querySelector(`[data-tr="${CSS.escape(id)}"]`);if(b)b.focus()}
+
+const DEF_CFG=()=>({year:'2026학년도',school1:'꿈과 희망을 키우는 천안불무초등학교',school2:'방과후프로그램',title:'2학기 방과후학교 교육활동 결과표',teacher:'이진아',
+ groups:[{id:'A',prog:'드론항공 A'},{id:'B',prog:'드론항공 B'}],levels:['칭찬해주세요','잘하고있어요','독려해주세요'],items:['정해진 활동시간에 참여를 하였는가?','활동에 대한 준비는 잘 하였는가?','흥미를 갖고 적극적으로 참여하는가?','태도가 성실하고 진지하게 참여하는가?','주어진 과제를 정해진 시간에 잘 처리하는가?'],topics:JSON.parse(JSON.stringify(T0)),traits:DEF_TRAITS()});
+let S={g:{len:'full'},cfg:DEF_CFG(),list:[],cur:0};
+function grpName(id){return (S.cfg.groups.find(g=>g.id===id)||{prog:id}).prog}
+function fresh(){
+ const L=[];
+ for(const k of ['A','B'])ROSTER[k].forEach(([gr,cl,nm],i)=>L.push({id:k+(i+1),grp:k,prog:grpName(k),grade:gr,cls:cl,name:nm,teacher:S.cfg.teacher,months:{8:false,9:true,10:true,11:true,12:true},items:[-1,-1,-1,-1,-1],comment:'',parts:[],raw:[],manual:false,seed:0}));
+ return L;
+}
+function fixState(){S.g=S.g||{};S.g.len=S.g.len||'full';S.cfg=S.cfg||DEF_CFG();S.list=S.list||[];S.cur=S.cur||0;
+ if(!S.cfg.traits)S.cfg.traits=DEF_TRAITS();S.cfg.tpls=S.cfg.tpls||[];S.cfg.tplId=S.cfg.tplId||'default';
+ S.list.forEach(s=>{s.traits=s.traits||[];s.tsent=s.tsent||{};s.items=s.items||[-1,-1,-1,-1,-1];s.months=s.months||{8:false,9:true,10:true,11:true,12:true}})}
+try{const raw=localStorage.getItem(KEY);
+ if(raw){const d=JSON.parse(raw);if(d&&d.list)S=d}
+ else{const old=localStorage.getItem('dronResult2026v6');if(old){const d=JSON.parse(old);if(d&&d.list&&d.list.length){ // 이전 버전 입력 내용 옮기기
+  const cfg=DEF_CFG();cfg.groups=[{id:'A',prog:(d.g&&d.g.progA)||'드론항공 A'},{id:'B',prog:(d.g&&d.g.progB)||'드론항공 B'}];cfg.teacher=(d.g&&d.g.teacher)||cfg.teacher;
+  S={g:{len:(d.g&&d.g.len)||'full',stamp:d.g&&d.g.stamp||'',stampSize:d.g&&d.g.stampSize||36},cfg,list:d.list,cur:d.cur||0}}}}
+}catch(e){}
+fixState();
+if(!S.list.length&&!S.g.started){S.list=fresh();S.g.started=true}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return !(e&&(e.name==='QuotaExceededError'||e.code===22))}};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+function rng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}
+ return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}}
+const pick=(r,a)=>a[Math.floor(r()*a.length)];
+const shuffle=(r,a)=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function fixJosa(s){return s.replace(/([가-힣A-Za-z0-9)]+)(을\/를|과\/와|이\/가|은\/는|으로\/로)/g,(m,w,p)=>{
+ const ch=w.charCodeAt(w.length-1),hg=ch>=0xAC00&&ch<=0xD7A3,jong=hg?(ch-0xAC00)%28:0;
+ const [a,b]=p.split('/');if(p==='으로/로')return w+(jong&&jong!==8?a:b);return w+(jong?a:b)})}
+const splitParts=t=>String(t||'').split(/(?<=[.!?])\s+/).map(x=>x.trim()).filter(Boolean);
+const norm=(t,n)=>t.split(n).join('◯');
+
+function usedBy(exceptIdx){const u=new Set();
+ S.list.forEach((o,i)=>{if(i===exceptIdx)return;(o.manual?splitParts(o.comment):[...(o.parts||[]),...(o.raw||[])]).forEach(p=>u.add(norm(p,o.name)))});return u}
+
+function fill(tpl,topic,r,n){const h=topic.h[Math.floor(r()*topic.h.length)],t=topic.t[Math.floor(r()*topic.t.length)];
+ return fixJosa(tpl.replace(/\{n\}/g,n).replace(/\{h\}/g,h).replace(/\{t\}/g,t).replace(/\{c\}/g,topic.c).replace(/\{f\}/g,topic.f))}
+
+const FRAMES=['개요형','장점 먼저형','기억에 남는 장면형','성장 이야기형','간결 문단형','학부모 편지형'];
+const STRONG=['시간 약속을 잘 지키는 성실함','미리미리 챙기는 준비성','배움에 대한 호기심','바르고 진지한 수업 태도','맡은 과제를 끝까지 해내는 힘'];
+const HEAD0=['{n} 학생의 가장 큰 장점은 {s}입니다.','{h} 시간에도 잘 드러났듯이, {n} 학생의 가장 큰 장점은 {s}입니다.','{n} 학생은 {s}이/가 돋보이는 학생입니다.','{n} 학생을 보면 {s}이/가 가장 먼저 떠오릅니다.'];
+const SCENE=["2학기 수업 중 {h} 시간에 {n} 학생이 보여 준 모습이 특히 기억에 남습니다.","{n} 학생을 떠올리면 {h} 시간에 열중하던 모습이 먼저 생각납니다.","{n} 학생과 함께한 2학기 수업에서는 {h} 시간이 가장 인상 깊었습니다.","{h} 시간에 {n} 학생이 완성한 작품을 보며 환하게 웃던 모습이 아직도 생생합니다."];
+const GROW=["{n} 학생은 {h1}을/를 시작으로 {h2}까지 차근차근 활동을 이어 가며 한 뼘 더 자랐습니다.","{n} 학생은 {c1}부터 {c2}까지 하나씩 배워 가며 2학기 동안 꾸준히 성장하였습니다.","{n} 학생은 학기 초 {h1}을/를 할 때보다 {h2}을/를 할 때 훨씬 익숙한 손길을 보여 주었습니다."];
+const LEARN=["수업에서는 {c1}, {c2} 등을 배웠습니다.","이번 학기에는 {f1}을/를 배우고 {h2}도 해 보았습니다.","{c1}, {c2}을/를 배우며 하늘을 나는 원리도 알게 되었습니다."];
+const LETTER=["2학기 드론항공 수업에서 {n} 학생은 {h1}, {h2} 등 여러 활동에 참여하였습니다.","보내 주신 관심 덕분에 {n} 학생은 2학기 동안 {c1}, {c2} 등을 즐겁게 배웠습니다.","{n} 학생의 2학기 드론항공 수업 모습을 전해 드립니다. 이번 학기에는 {c1}, {c2}, {c3} 등을 배웠습니다."];
+const PARENT=["가정에서 {n} 학생에게 {h} 이야기를 물어봐 주시면 신나게 들려줄 것입니다.","집에서도 {h}에 대해 함께 이야기 나누며 많이 칭찬해 주세요.","{n} 학생이 만든 작품을 함께 살펴보며 이야기 나눠 주시면 더 오래 기억할 것입니다.","앞으로도 {n} 학생이 즐겁게 배워 갈 수 있도록 가정에서도 응원해 주세요."];
+
+// 다른 학생이 이미 쓴 문장 조각을 셈 → 덜 쓰인 조각을 골라 반 전체가 고르게 달라지게
+function pieceUsage(exceptIdx){const u={};S.list.forEach((o,i)=>{if(i===exceptIdx||o.manual)return;(o.keys||[]).forEach(k=>u[k]=(u[k]||0)+1)});return u}
+
+function makeComment(idx,fresh){
+ const s=S.list[idx];
+ const sel=s.items.map((v,i)=>[i,v]).filter(x=>x[1]>=0);
+ if(!sel.length){s.base=[];s.raw=[];s.keys=[];s.frame='';return compose(idx)}
+ const n=s.name,r=rng(n+'|'+s.seed+'|'+s.items.join('')+'|'+idx);
+ const used=usedBy(idx),usage=pieceUsage(idx);
+ const prev=new Set(fresh?(s.keys||[]):[]),prevTxt=new Set(fresh?(s.parts||[]).map(p=>norm(p,n)):[]);
+ const mine=new Set(),keys=[];
+ const pk=a=>a[Math.floor(r()*a.length)];
+ // 이 학생의 대표 활동 2개 (활동 이름은 이 두 개만 문장에 등장)
+ const order=shuffle(r,T.map((_,i)=>i));
+ const tA=T[order[0]],tB=T[order[1%order.length]];
+ const H=pk(tA.h),TT=pk(tB.t);
+ const sub=t=>fixJosa(t.split('{n}').join(n).split('{h}').join(H).split('{t}').join(TT));
+ // 후보 여러 개를 만들어 다른 학생과 겹치지 않고, 덜 쓰인 조각을 쓴 문장을 고름
+ function best(make,tries=24){let bestC=null,bs=1e9;
+  for(let k=0;k<tries;k++){const c=make();const t=norm(c.t,n);if(mine.has(t)||prevTxt.has(t))continue;
+   const sc=(used.has(t)?100:0)+c.k.reduce((a,x)=>a+(usage[x]||0)*3+(prev.has(x)?60:0)+(keys.includes(x)?9:0),0)+r();
+   if(sc<bs){bs=sc;bestC=c}}
+  if(!bestC)bestC=make();mine.add(norm(bestC.t,n));keys.push(...bestC.k);return bestC.t}
+ function itemSentence(i,v){const P=PIECE[i];return best(()=>{
+  if(v===0){const a=Math.floor(r()*P.good.length);let lead=pk(P.lead);const two=r()<0.45;
+   let b=Math.floor(r()*P.good.length);while(b===a)b=Math.floor(r()*P.good.length);
+   const A=P.good[a],B=P.good[b];if(lead&&(lead.trim().split(' ').some(w=>w.length>=2&&A.includes(w))||(A.includes('{h}')&&lead!=='특히 ')))lead='';
+   if(two&&(A.includes('{')&&B.includes('{')))return{t:sub(lead+A+'습니다.'),k:[`${i}g${a}`]};
+   return two?{t:sub(lead+A+'고, '+B+'습니다.'),k:[`${i}g${a}`,`${i}g${b}`]}:{t:sub(lead+A+'습니다.'),k:[`${i}g${a}`]}}
+  if(v===1){const a=Math.floor(r()*P.ok.length),w=Math.floor(r()*P.weak.length),W=P.weak[w],p=Math.floor(r()*W[1].length),e=Math.floor(r()*GROW_END.length);
+   return{t:sub(`${P.ok[a]}지만 ${W[0]} ${W[1][p]} ${GROW_END[e]}`),k:[`${i}o${a}`,`${i}w${w}`,`${i}p${w}_${p}`,`e${e}`]}}
+  const b=Math.floor(r()*P.bad.length),B=P.bad[b],p=Math.floor(r()*B[1].length);
+  return{t:sub(`${B[0]} ${B[1][p]}`),k:[`${i}b${b}`,`${i}l${b}_${p}`]}})}
+ function pick1(list,tag){return best(()=>{const j=Math.floor(r()*list.length);return{t:sub(list[j]),k:[tag+j]}})}
+ function multi(list,tag){return best(()=>{const j=Math.floor(r()*list.length),o=shuffle(r,T.map((_,i)=>i)),tr=[0,1,2].map(x=>T[o[x%o.length]]);
+  let t=list[j].replace('{c1}',tr[0].c).replace('{c2}',tr[1].c).replace('{c3}',tr[2].c).replace('{h1}',pk(tr[0].h)).replace('{h2}',pk(tr[1].h)).replace('{f1}',tr[0].f);
+  return{t:sub(t),k:[tag+j]}})}
+ // 형식: 처음엔 학생 순서대로 돌아가며, 다시 생성하면 이전과 다른 형식
+ let fi=(idx*5+Math.floor(r()*2))%FRAMES.length;
+ if(fresh&&s.fi!=null)fi=(s.fi+1+Math.floor(r()*(FRAMES.length-1)))%FRAMES.length;
+ s.fi=fi;s.frame=FRAMES[fi];
+ let chosen=sel;
+ if(S.g.len==='short'&&sel.length>3)chosen=shuffle(r,sel).slice(0,3).sort((a,b)=>a[0]-b[0]);
+ const vals=sel.map(x=>x[1]),cnt=[0,1,2].map(k=>vals.filter(v=>v===k).length);
+ const lv=cnt[2]>0&&cnt[2]>=Math.max(cnt[0],cnt[1])?2:(cnt[0]>=cnt[1]?0:1);
+ // 항목 순서: 형식마다 다르게, 독려(보완점)는 항상 뒤쪽
+ let ord=chosen.map(([i,v])=>({i,v}));
+ if(fi===1||fi===4)ord.sort((a,b)=>a.v-b.v);
+ else if(fi===2)ord=shuffle(r,ord);
+ else if(fi===3){const o=[2,4,3,1,0];ord.sort((a,b)=>o.indexOf(a.i)-o.indexOf(b.i))}
+ ord.sort((a,b)=>(a.v===2)-(b.v===2));
+ const head0=fi===1?ord.find(x=>x.v===0):null;
+ const items=ord.map(x=>({...x,t:itemSentence(x.i,x.v)}));
+ const marks=shuffle(r,['또한 ','그리고 ','무엇보다 ','그 밖에도 ']);let mk=0,butDone=false,seenPos=false;
+ const body=[];
+ items.forEach((x,j)=>{let t=x.t;
+  if(x.v===2&&seenPos&&!butDone){t=pk(['다만, ','한편 '])+t;butDone=true}
+  else if(x.v===0&&j>0&&!/^(특히|스스로)/.test(t)&&(fi===2||fi===5)&&mk<2&&r()<0.5)t=marks[mk++]+t;
+  if(x.v<2)seenPos=true;body.push(t)});
+ let out,tg;const bt=items.map(x=>({k:'item',i:x.i,v:x.v}));
+ if(fi===0){out=[multi(OPEN,'O'),...body,pick1(CLOSE[lv],'C'+lv)];tg=[{k:'open'},...bt,{k:'close'}]}
+ else if(fi===1){const head=head0?best(()=>{const j=Math.floor(r()*HEAD0.length);return{t:sub(HEAD0[j].replace('{s}',STRONG[head0.i])),k:['H'+j]}}):multi(OPEN,'O');out=[head,...body,pick1(CLOSE[lv],'C'+lv)];tg=[{k:head0?'head':'open'},...bt,{k:'close'}]}
+ else if(fi===2){out=[pick1(SCENE,'S'),...body,pick1(PARENT,'P')];tg=[{k:'head'},...bt,{k:'close'}]}
+ else if(fi===3){out=[multi(GROW,'G'),...body,pick1(CLOSE[lv],'C'+lv)];tg=[{k:'head'},...bt,{k:'close'}]}
+ else if(fi===4){const b=body.slice(),t2=bt.map(x=>({...x}));
+  if(ord[0]&&ord[0].v<2&&!/^(다만|한편)/.test(b[0])){b[0]=`${n} 학생은 `+b[0].replace(/^특히 /,'');t2[0].named=true}else{b.unshift(multi(OPEN,'O'));t2.unshift({k:'open'})}
+  const at=Math.min(2,b.length);b.splice(at,0,multi(LEARN,'L'));t2.splice(at,0,{k:'learn'});out=[...b,pick1(CLOSE[lv],'C'+lv)];tg=[...t2,{k:'close'}]}
+ else{out=[multi(LETTER,'T'),...body,pick1(PARENT,'P')];tg=[{k:'head'},...bt,{k:'close'}]}
+ s.keys=keys;s.raw=items.map(x=>x.t);s.base=out;s.btag=tg;if(fresh)s.tsent={};
+ return compose(idx);
+}
+function regen(idx,fresh){const s=S.list[idx];if(!s.manual)s.comment=makeComment(idx,fresh)}
+
+// ── 원본 PDF 좌표(pt) 그대로 그리는 결과표 ──
+const X=[62.2,141.0,219.7,297.4,376.6,457.7,536.8]; // 월별·항목 공통 세로선
+const ROWS=[389.2,429.0,468.8,508.6,548.4,585.4];
+const box=(x1,y1,x2,y2)=>`left:${x1}pt;top:${y1}pt;width:${(x2-x1).toFixed(2)}pt;height:${(y2-y1).toFixed(2)}pt`;
+const tx=(x1,y1,x2,y2,h,cls='',fs='')=>{const F=FIX[h];
+ if(F)return `<div class="t l ${cls}" data-fit="${h}" style="${box(F[0],y1,F[1]+4,y2)}${fs?`;font-size:${fs}pt`:''}${LS[h]!=null?`;${spacing(h,LS[h])}`:''}"><span>${h}</span></div>`;
+ return `<div class="t ${cls}${h.includes('<br>')?' col':''}" style="${box(x1,y1,x2,y2)}${fs?`;font-size:${fs}pt`:''}">${h}</div>`};
+// 원본과 같은 글자 간격: PDF의 글자 시작~끝 위치에 맞춰 자간 계산
+const spacing=(k,v)=>k.includes(' ')?`word-spacing:${v}px`:`letter-spacing:${v}px`;
+function fitText(root){root.querySelectorAll('[data-fit]').forEach(el=>{const k=el.dataset.fit;
+ if(LS[k]==null){const sp=el.firstElementChild;el.style.letterSpacing='0px';el.style.wordSpacing='0px';const nat=sp.offsetWidth;if(!nat)return;
+  const tgt=(FIX[k][1]-FIX[k][0])*96/72,gaps=k.includes(' ')?k.split(' ').length-1:[...k].length-1;LS[k]=+((tgt-nat)/Math.max(1,gaps)).toFixed(3)}
+ el.setAttribute('style',el.getAttribute('style').replace(/;?(letter|word)-spacing:[^;]*/g,'')+';'+spacing(k,LS[k]))})}
+function lines(){
+ const L=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#000" stroke-width="${w}"/>`;
+ const R=(x1,y1,x2,y2,w)=>`<rect x="${x1}" y="${y1}" width="${x2-x1}" height="${y2-y1}" fill="none" stroke="#000" stroke-width="${w}"/>`;
+ let g=`<rect x="62.2" y="104.9" width="83.3" height="44.3" fill="#e5e5e5"/>`;
+ g+=R(40.4,85.5,547.9,788.6,.84)+R(42.8,87.9,545.5,786.2,2.28)+R(45.2,90.3,543.1,783.8,.84);
+ g+=R(62.2,104.9,536.8,149.2,1.44)+L(145.5,104.9,145.5,149.2,.36);
+ [125.0,205.9,234.7,291.8,368.1,421.8].forEach(x=>g+=L(x,206.1,x,271.4,.36));
+ g+=L(234.7,239.6,368.1,239.6,.36);
+ [271.4,299.2,330.0,363.4,389.2,429.0,468.8,508.6,548.4].forEach(y=>g+=L(62.2,y,536.8,y,.36));
+ g+=L(141.0,299.2,141.0,363.4,.36)+L(219.7,299.2,219.7,363.4,.36);
+ [297.4,376.6,457.7].forEach(x=>g+=L(x,299.2,x,585.4,.36));
+ g+=L(62.2,206.1,536.8,206.1,1.44)+L(62.2,585.4,536.8,585.4,1.44)+L(62.2,206.1,62.2,585.4,1.44)+L(536.8,206.1,536.8,585.4,1.44);
+ g+=R(62.2,603.9,536.8,772.2,1.44)+L(141.0,603.9,141.0,772.2,1.08);
+ return `<svg class="ln" viewBox="0 0 595 841" preserveAspectRatio="none" aria-hidden="true">${g}</svg>`;
+}
+const LINES=lines();
+const FIX={"2026학년도": [73.2, 134.5], "꿈과 희망을 키우는 천안불무초등학교": [205.2, 477.5], "방과후프로그램": [287.0, 395.6], "2학기 방과후학교 교육활동 결과표": [192.2, 426.7], "프로그램명": [67.0, 120.4], "학년/반": [244.3, 282.5], "(인)": [484.4, 502.1], "이 름": [250.0, 276.9], "월별 참여 현황 (참여월에 ○표시)": [215.8, 383.6], "해당월": [85.7, 117.7], "8월": [172.1, 188.8], "9월": [250.3, 267.0], "10월": [325.8, 348.6], "11월": [406.0, 428.8], "12월": [486.1, 508.9], "참여여부": [80.3, 123.0], "▣ 항목 ▣ (해당부분에 ○표시)": [101.4, 258.5], "칭찬해주세요": [305.2, 369.3], "잘하고있어요": [385.3, 449.4], "독려해주세요": [465.5, 529.6], "1. 정해진 활동시간에 참여를 하였는가?": [69.2, 267.0], "2. 활동에 대한 준비는 잘 하였는가?": [69.2, 251.1], "3. 흥미를 갖고 적극적으로 참여하는가?": [69.2, 267.0], "4. 태도가 성실하고 진지하게 참여하는가?": [69.2, 270.0], "5. 주어진 과제를 정해진 시간에 잘 처리하는가?": [69.2, 285.3], "강사의견": [78.4, 124.9]};
+const LS={};
+// ── 결과표 양식 올리기 · 적용 · 위치 맞추기 ──
+const DEF_POS=()=>({prog:[126,207,205,270.5],grade:[293,206.1,311,239.6],cls:[328.5,206.1,339.5,239.6],name:[292,239.6,368.1,271.4],teacher:[423,207,482,270.5],stamp:[477,222,511,256],months:[141,330,536.8,363.4],items:[297.4,389.2,536.8,585.4],comment:[141,603.9,536.8,772.2]});
+const POS_LABEL={prog:'프로그램명',grade:'학년 숫자',cls:'반 숫자',name:'이름',teacher:'지도강사',stamp:'도장',months:'참여 월 ○ (8~12월 5칸)',items:'항목 ○ (5줄 × 3칸)',comment:'강사의견'};
+function activeTpl(){const id=S.cfg.tplId;if(!id||id==='default')return null;const t=(S.cfg.tpls||[]).find(t=>t.id===id)||null;if(t)t.pos={...DEF_POS(),...t.pos};return t}
+function commentRect(){const t=activeTpl();return t?t.pos.comment:[141,603.9,536.8,772.2]}
+function measureBox(){const m=$('mtx');if(!m)return;const r=commentRect();m.style.width=(r[2]-r[0]).toFixed(2)+'pt';m.style.height=(r[3]-r[1]).toFixed(2)+'pt'}
+function tplSheetHTML(s,live,tp){
+ const P=tp.pos,bx=r=>box(r[0],r[1],r[2],r[3]);
+ const inp=(f,v,r)=>live?`<input data-f="${f}" value="${esc(v)}" aria-label="${f}" style="${bx(r)}">`:`<div class="t" style="${bx(r)}">${esc(v)}</div>`;
+ let h=`<div class="pg tplpg"><img class="tplbg" src="${tp.img}" alt="">`;
+ h+=inp('prog',s.prog,P.prog);
+ h+=inp('grade',s.grade,P.grade)+inp('cls',s.cls,P.cls);
+ h+=inp('name',s.name,P.name);
+ h+=inp('teacher',s.teacher,P.teacher);
+ if(S.g.stamp)h+=`<img class="stamp" src="${S.g.stamp}" alt="" style="${bx(P.stamp)}">`;
+ const M=P.months,mw=(M[2]-M[0])/5;
+ h+=MONTHS.map((m,i)=>`<div class="c${s.months[m]?' sel':''}" style="${box(M[0]+mw*i,M[1],M[0]+mw*(i+1),M[3])}" ${live?`tabindex="0" data-m="${m}" role="checkbox" aria-checked="${!!s.months[m]}" aria-label="${m}월 참여"`:''}></div>`).join('');
+ const I=P.items,iw=(I[2]-I[0])/3,ih=(I[3]-I[1])/5;
+ QS.forEach((q,i)=>{h+=[0,1,2].map(k=>`<div class="c${s.items[i]===k?' sel':''}" style="${box(I[0]+iw*k,I[1]+ih*i,I[0]+iw*(k+1),I[1]+ih*(i+1))}" ${live?`tabindex="0" data-i="${i}" data-k="${k}" role="radio" aria-checked="${s.items[i]===k}" aria-label="${i+1}번 ${LEVELS[k]}"`:''}></div>`).join('')});
+ const C=P.comment,fs=fitSize(s.comment),cs=`${bx(C)};font-size:${fs}pt`;
+ h+=live?`<textarea class="tx" id="cmtIn" aria-label="강사의견" style="${cs}" placeholder="항목을 선택하면 강사의견이 자동으로 작성됩니다.">${esc(s.comment)}</textarea>`:`<div class="tx" style="${cs}">${esc(s.comment)}</div>`;
+ return h+'</div>';
+}
+// PDF 첫 장 또는 그림을 A4 양식 그림으로 바꾸기
+let pdfjsReady=null;
+function loadPdfJs(){if(pdfjsReady)return pdfjsReady;const V='3.11.174',base=`https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${V}/`;
+ pdfjsReady=new Promise((ok,no)=>{if(window.pdfjsLib)return ok(window.pdfjsLib);const sc=document.createElement('script');sc.src=base+'pdf.min.js';
+  sc.onload=()=>{try{window.pdfjsLib.GlobalWorkerOptions.workerSrc=base+'pdf.worker.min.js';ok(window.pdfjsLib)}catch(e){no(e)}};sc.onerror=()=>{pdfjsReady=null;no(new Error('pdf.js'))};document.head.appendChild(sc)});
+ return pdfjsReady}
+const W_PX=1240;
+async function fileToImage(file){
+ if(/pdf$/i.test(file.type)||/\.pdf$/i.test(file.name)){const lib=await loadPdfJs();const buf=await file.arrayBuffer();
+  const doc=await lib.getDocument({data:buf}).promise;const pg=await doc.getPage(1);const v0=pg.getViewport({scale:1});const vp=pg.getViewport({scale:W_PX/v0.width});
+  const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+  await pg.render({canvasContext:x,viewport:vp}).promise;return c.toDataURL('image/jpeg',0.85)}
+ const url=await new Promise((ok,no)=>{const rd=new FileReader();rd.onload=()=>ok(rd.result);rd.onerror=no;rd.readAsDataURL(file)});
+ const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+ const k=W_PX/im.width,c=document.createElement('canvas');c.width=W_PX;c.height=Math.round(im.height*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+ return c.toDataURL('image/jpeg',0.85)}
+let editTplId=null;
+function tplCard(){const c=S.cfg,cur=c.tplId||'default',v=x=>esc(x??'');
+ let h=`<div class="card" id="cfg-forms"><h2>결과표 양식 <span class="cnt">${(c.tpls||[]).length+1}개</span></h2><p class="help">다른 결과표 양식을 PDF 또는 그림(PNG·JPG) 파일로 올린 뒤, 양식을 누르면 모든 학생의 결과표에 적용됩니다. 올린 양식은 그 그림 위에 프로그램명·학년·반 숫자·이름·강사·도장·○표시·강사의견만 얹어 찍으므로 학년도·학교명·제목·표는 올린 양식 그대로 나옵니다. 칸이 어긋나면 '위치 맞추기'로 상자를 끌어 맞추세요. 한글(HWP) 파일은 PDF로 저장해서 올려 주세요.</p>
+ <div class="row"><label class="upl"><input type="file" id="tplFile" accept=".pdf,application/pdf,image/*" hidden><span>＋ 결과표 양식 올리기</span></label><span class="tag" id="tplMsg"></span></div>
+ <div class="tpls"><div class="tplc${cur==='default'?' on':''}"><button class="tpl" data-act="useTpl" data-id="default" aria-pressed="${cur==='default'}"><span class="thumb def"><b>기본 양식</b><small>드림교육 결과표</small></span></button><div class="tname">기본 양식${cur==='default'?' <em>적용 중</em>':''}</div></div>
+ ${(c.tpls||[]).map((t,i)=>`<div class="tplc${cur===t.id?' on':''}"><button class="tpl" data-act="useTpl" data-id="${v(t.id)}" aria-pressed="${cur===t.id}" title="눌러서 이 양식 적용"><img class="thumb" src="${t.img}" alt="${v(t.name)} 미리보기"></button>
+  <input data-tpn="${i}" value="${v(t.name)}" aria-label="양식 이름">${cur===t.id?'<em>적용 중</em>':''}
+  <div class="row"><button data-act="editTpl" data-id="${v(t.id)}">위치 맞추기</button><button class="del" data-act="delTpl" data-i="${i}">삭제</button></div></div>`).join('')}</div>`;
+ const et=(c.tpls||[]).find(t=>t.id===editTplId);if(et)et.pos={...DEF_POS(),...et.pos};
+ if(et){h+=`<div class="tpled" id="tpled"><h3>위치 맞추기 — ${v(et.name)}</h3><p class="help">파란 상자를 끌어서 옮기고, 오른쪽 아래 모서리를 끌어 크기를 맞추세요. 상자를 누른 뒤 방향키로 1pt씩(Shift: 5pt) 옮길 수도 있습니다. '참여 월'은 8~12월 다섯 칸, '항목'은 다섯 줄 × 세 칸으로 똑같이 나뉩니다.</p>
+  <div class="edwrap" id="edwrap"><div class="pg edpg" id="edpg"><img class="tplbg" src="${et.img}" alt="">${Object.keys(POS_LABEL).map(k=>{const r=et.pos[k];
+   const gg=(c,r)=>`<i class="gg" style="grid-template-columns:repeat(${c},1fr);grid-template-rows:repeat(${r},1fr)">${'<b></b>'.repeat(c*r)}</i>`;const grid=k==='months'?gg(5,1):k==='items'?gg(3,5):'';
+   return `<div class="box" tabindex="0" data-k="${k}" style="${box(r[0],r[1],r[2],r[3])}">${grid}<span>${POS_LABEL[k]}</span><i class="rs" aria-hidden="true"></i></div>`}).join('')}</div></div>
+  <div class="row"><button data-act="resetPos" data-id="${v(et.id)}">기본 위치로 되돌리기</button><button class="pri" data-act="useTpl" data-id="${v(et.id)}">이 양식 적용</button><button data-act="doneTpl">위치 맞추기 닫기</button></div></div>`}
+ return h+'</div>'}
+function scaleEd(){const w=$('edwrap'),p=$('edpg');if(!w||!p)return;const sc=Math.min(1,w.clientWidth/p.offsetWidth);p.style.transform=`scale(${sc})`;p.dataset.sc=sc;w.style.height=(p.offsetHeight*sc)+'px'}
+function bindEditor(){const w=$('edwrap');if(!w)return;new ResizeObserver(scaleEd).observe(w);scaleEd();
+ const et=(S.cfg.tpls||[]).find(t=>t.id===editTplId);const p=$('edpg');const PT=72/96;
+ const setBox=(el,r)=>{el.style.cssText=box(r[0],r[1],r[2],r[3])};
+ p.addEventListener('pointerdown',e=>{const b=e.target.closest('.box');if(!b)return;e.preventDefault();b.focus();const k=b.dataset.k,r0=et.pos[k].slice(),sc=+p.dataset.sc||1,x0=e.clientX,y0=e.clientY,rs=e.target.classList.contains('rs');
+  b.setPointerCapture(e.pointerId);b.classList.add('drag');
+  const mv=ev=>{const dx=(ev.clientX-x0)/sc*PT,dy=(ev.clientY-y0)/sc*PT;let r;
+   if(rs)r=[r0[0],r0[1],Math.max(r0[0]+8,r0[2]+dx),Math.max(r0[1]+8,r0[3]+dy)];
+   else{const W=r0[2]-r0[0],H=r0[3]-r0[1];const x=Math.min(595-W,Math.max(0,r0[0]+dx)),y=Math.min(841-H,Math.max(0,r0[1]+dy));r=[x,y,x+W,y+H]}
+   et.pos[k]=r.map(n=>+n.toFixed(1));setBox(b,et.pos[k])};
+  const up=()=>{b.removeEventListener('pointermove',mv);b.removeEventListener('pointerup',up);b.classList.remove('drag');markDirty()};
+  b.addEventListener('pointermove',mv);b.addEventListener('pointerup',up)});
+ p.addEventListener('keydown',e=>{const b=e.target.closest('.box');if(!b)return;const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!d)return;e.preventDefault();
+  const st=e.shiftKey?5:1,k=b.dataset.k,r=et.pos[k];et.pos[k]=[r[0]+d[0]*st,r[1]+d[1]*st,r[2]+d[0]*st,r[3]+d[1]*st].map(n=>+n.toFixed(1));setBox(b,et.pos[k]);markDirty()})}
+// ── 작성된 결과표 PDF 불러오기 → 학생별 자동 입력 ──
+let IMP=[];
+const ANCH={p:[66.96,242.88],c:[78.36,693.0]}; // 기본 양식의 '프로그램명', '강사의견' 글자 위치(pt)
+function impRegions(tplId){
+ const t=tplId&&tplId!=='default'?(S.cfg.tpls||[]).find(x=>x.id===tplId):null;
+ if(t){const P={...DEF_POS(),...t.pos},M=P.months,I=P.items,mw=(M[2]-M[0])/5,iw=(I[2]-I[0])/3,ih=(I[3]-I[1])/5;
+  return{tpl:true,prog:P.prog,gc:[Math.min(P.grade[0],P.cls[0]),Math.min(P.grade[1],P.cls[1]),Math.max(P.grade[2],P.cls[2]),Math.max(P.grade[3],P.cls[3])],name:P.name,teacher:P.teacher,comment:P.comment,
+   months:[0,1,2,3,4].map(i=>[M[0]+mw*i,M[1],M[0]+mw*(i+1),M[3]]),items:[0,1,2,3,4].map(r=>[0,1,2].map(k=>[I[0]+iw*k,I[1]+ih*r,I[0]+iw*(k+1),I[1]+ih*(r+1)]))}}
+ return{tpl:false,prog:[125,206.1,205.9,271.4],gc:[291.8,206.1,368.1,239.6],name:[291.8,239.6,368.1,271.4],teacher:[421.8,206.1,536.8,271.4],comment:[141,603.9,536.8,772.2],
+  months:[0,1,2,3,4].map(i=>[X[i+1],330,X[i+2],363.4]),items:[0,1,2,3,4].map(r=>[0,1,2].map(k=>[X[3+k],ROWS[r],X[4+k],ROWS[r+1]]))}}
+// 글자 조각을 줄 단위로 모으기 (위→아래, 왼→오른)
+function toLines(items){const L=[];items.slice().sort((a,b)=>a.y-b.y||a.x-b.x).forEach(it=>{const l=L.find(l=>Math.abs(l.y-it.y)<it.h*0.45);if(l)l.its.push(it);else L.push({y:it.y,its:[it]})});
+ L.sort((a,b)=>a.y-b.y);return L.map(l=>{l.its.sort((a,b)=>a.x-b.x);let s='',end=null;l.its.forEach(it=>{if(end!=null&&it.x-end>it.h*0.25&&!s.endsWith(' '))s+=' ';s+=it.s;end=it.x+it.w});return{y:l.y,s:s.replace(/\s+/g,' ').trim(),its:l.its}})}
+function findLabel(lines,label){for(const l of lines){let chars=[];l.its.forEach(it=>{const cs=[...it.s];cs.forEach((c,i)=>chars.push({c,x:it.x+it.w*i/Math.max(1,cs.length)}))});
+  chars=chars.filter(c=>c.c.trim());const str=chars.map(c=>c.c).join('');const i=str.indexOf(label);if(i>=0)return{x:chars[i].x,y:l.y}}return null}
+async function readResultPdf(file,tplId){
+ const lib=await loadPdfJs();const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;const out=[];
+ for(let pn=1;pn<=doc.numPages;pn++){const page=await doc.getPage(pn);const vp1=page.getViewport({scale:1});const W=vp1.width,H=vp1.height;
+  const tc=await page.getTextContent();
+  const items=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>{const h=Math.hypot(i.transform[2],i.transform[3])||10;return{s:i.str,x:i.transform[4],y:H-i.transform[5],w:i.width,h}});
+  const lines=toLines(items);
+  const R=impRegions(tplId);
+  // 위치 맞추기: 기본 양식은 '프로그램명'·'강사의견' 글자로 크기·여백 차이를 보정
+  let sc=W/595,ox=0,oy=0;
+  if(!R.tpl){const a=findLabel(lines,'프로그램명'),b=findLabel(lines,'강사의견');
+   if(a&&b&&b.y>a.y){sc=(b.y-a.y)/(ANCH.c[1]-ANCH.p[1]);ox=a.x-ANCH.p[0]*sc;oy=a.y-ANCH.p[1]*sc}}
+  const map=r=>[r[0]*sc+ox,r[1]*sc+oy,r[2]*sc+ox,r[3]*sc+oy];
+  const textIn=r=>{const m=map(r);const its=items.filter(i=>{const cx=i.x+i.w/2,cy=i.y-i.h*0.35;return cx>=m[0]&&cx<=m[2]&&cy>=m[1]&&cy<=m[3]});return toLines(its).map(l=>l.s).filter(Boolean)};
+  // ○ 표시: 칸 가운데 부분의 잉크 양으로 판단
+  const RS=2,vp=page.getViewport({scale:RS}),cv=document.createElement('canvas');cv.width=Math.round(vp.width);cv.height=Math.round(vp.height);
+  const cx=cv.getContext('2d',{willReadFrequently:true});cx.fillStyle='#fff';cx.fillRect(0,0,cv.width,cv.height);await page.render({canvasContext:cx,viewport:vp}).promise;
+  const ink=r=>{const m=map(r),w=m[2]-m[0],h=m[3]-m[1];const x0=Math.round((m[0]+w*.2)*RS),y0=Math.round((m[1]+h*.18)*RS),x1=Math.round((m[2]-w*.2)*RS),y1=Math.round((m[3]-h*.18)*RS);
+   if(x1<=x0||y1<=y0)return 0;const d=cx.getImageData(x0,y0,x1-x0,y1-y0).data;let n=0;for(let i=0;i<d.length;i+=4){if(d[i]*.3+d[i+1]*.59+d[i+2]*.11<150)n++}return n/(d.length/4)};
+  const months={};MONTHS.forEach((m,i)=>{months[m]=ink(R.months[i])>0.004});
+  const items5=R.items.map(row=>{const v=row.map(ink),mx=Math.max(...v),k=v.indexOf(mx);return mx>0.004&&v.filter(x=>x>mx*0.6).length===1?k:-1});
+  const clean=t=>t.replace(/\s+/g,' ').trim();
+  const prog=clean(textIn(R.prog).join(' ').replace(/프로그램명/g,''));
+  const gcT=textIn(R.gc).join(' ');const g=gcT.match(/(\d+)\D+?(\d+)/);
+  const name=clean(textIn(R.name).join(' ').replace(/이\s*름/g,'')).replace(/\s/g,'');
+  const teacher=clean(textIn(R.teacher).join(' ').replace(/\(?인\)?/g,'').replace(/지도|강사/g,''));
+  const cm=R.comment.slice();if(!R.tpl)cm[0]=141.5;
+  const comment=clean(textIn(cm).join(' ').replace(/^강사의견\s*/,''));
+  out.push({file:file.name,page:pn,pages:doc.numPages,prog,grade:g?g[1]:'',cls:g?g[2]:'',name,teacher,months,items:items5,comment,hasText:items.length>0})}
+ return out}
+function matchStudent(r){const nm=r.name;const blank=r.items.every(x=>x<0)&&!r.comment;
+ if(!nm)return blank?'':'new';
+ const c=S.list.map((s,i)=>({s,i})).filter(o=>String(o.s.name).replace(/\s/g,'')===nm);
+ if(!c.length)return 'new';                      // 명단에 없는 학생 → 새 학생으로 추가
+ if(blank)return '';
+ if(c.length===1)return String(c[0].i);const b=c.find(o=>String(o.s.grade)===r.grade&&String(o.s.cls)===r.cls);return String((b||c[0]).i)}
+function guessGroup(r){const g=S.cfg.groups.find(g=>r.prog&&g.prog.replace(/\s/g,'')===r.prog.replace(/\s/g,''));return g?g.id:(r.prog?'newgrp':S.cfg.groups[0].id)}
+const LVS=['칭찬','잘함','독려'];
+function importCard(){const v=x=>esc(x??''),c=S.cfg,cur=c.tplId||'default';
+ let h=`<div class="card" id="cfg-import"><h2>결과표 PDF 불러오기</h2><p class="help">이미 작성된 결과표 PDF를 올리면 이름으로 학생을 찾아 참여 월·항목 ○·강사의견·프로그램명·지도강사를 읽어 옵니다. 한 장에 한 학생이며, 여러 장짜리 PDF나 여러 파일을 한꺼번에 올려도 됩니다. 아래 표에서 읽은 내용과 넣을 학생을 확인한 뒤 '결과표에 입력'을 누르면 바로 저장됩니다. 명단에 없는 학생은 읽은 학년·반·이름으로 학생 명단에 추가되고, 프로그램명이 같은 반에 들어갑니다(같은 반이 없으면 새 반을 만듭니다).<br>• 글자를 읽을 수 없는 스캔(사진) PDF는 ○ 표시만 읽으므로 넣을 학생을 직접 골라 주세요. • 불러온 강사의견은 '직접 고친 의견'으로 들어가 자동 작성으로 덮어쓰지 않습니다.</p>
+ <div class="row"><label class="upl"><input type="file" id="impFile" accept=".pdf,application/pdf" multiple hidden><span>＋ 결과표 PDF 불러오기</span></label>
+ <label class="tag">읽을 양식 <select id="impTpl" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:6px"><option value="default"${cur==='default'?' selected':''}>기본 양식</option>${(c.tpls||[]).map(t=>`<option value="${v(t.id)}"${cur===t.id?' selected':''}>${v(t.name)}</option>`).join('')}</select></label><span class="tag" id="impMsg"></span></div>`;
+ if(IMP.length){const opts=sel=>`<option value=""${sel===''?' selected':''}>— 건너뛰기 —</option><option value="new"${sel==='new'?' selected':''}>＋ 새 학생으로 추가</option>`+S.list.map((s,i)=>`<option value="${i}"${sel===String(i)?' selected':''}>${v(s.name)} (${v(s.grade)}-${v(s.cls)}, ${v(s.prog)})</option>`).join('');
+  const n=IMP.filter(r=>r.to!==''&&!r.done).length;
+  h+=`<div class="scroll" style="margin-top:12px"><table class="cfgt imp"><thead><tr><th class="n">#</th><th>읽은 내용</th><th>넣을 학생</th><th>참여 월</th><th>항목 ○</th><th>강사의견</th></tr></thead><tbody>${IMP.map((r,i)=>{
+   const blank=r.items.every(x=>x<0)&&!r.comment;const warn=[];if(blank)warn.push(r.to==='new'?'○·강사의견 없음 (학생만 추가)':'빈 결과표라 건너뜀');else if(!r.hasText)warn.push('글자를 읽지 못함');else if(!r.name)warn.push('이름을 찾지 못함');if(!blank&&r.items.includes(-1))warn.push('항목 ○ '+r.items.filter(x=>x<0).length+'곳 못 읽음');if(!blank&&!r.comment&&r.hasText)warn.push('강사의견 없음');
+   return `<tr${r.done?' class="done"':''}><td class="n">${i+1}</td><td><b>${v(r.name||'(이름 없음)')}</b> ${r.grade?`${v(r.grade)}학년 ${v(r.cls)}반`:''}<br><small>${v(r.file)}${r.pages>1?` · ${r.page}쪽`:''}${r.prog?` · ${v(r.prog)}`:''}</small>${warn.length?`<br><small class="warn">⚠ ${warn.join(', ')}</small>`:''}${r.done?'<br><small class="ok">✓ 입력됨</small>':''}</td>
+    <td><select data-imp="${i}" aria-label="넣을 학생">${opts(r.to)}</select>${r.to==='new'&&!r.done?`<div class="newg"><small class="nb">명단에 없음 → 추가할 반</small><select data-impg="${i}" aria-label="추가할 반">${S.cfg.groups.map(g=>`<option value="${v(g.id)}"${r.grp===g.id?' selected':''}>${v(g.prog)}</option>`).join('')}${r.prog&&!S.cfg.groups.some(g=>g.prog.replace(/\s/g,'')===r.prog.replace(/\s/g,''))?`<option value="newgrp"${r.grp==='newgrp'?' selected':''}>＋ 새 반 만들기: ${v(r.prog)}</option>`:''}</select></div>`:''}</td>
+    <td class="nw">${MONTHS.filter(m=>r.months[m]).join('·')||'-'}${MONTHS.some(m=>r.months[m])?'월':''}</td>
+    <td><span class="ibs">${r.items.map((x,k)=>`<span class="ib${x<0?' q':' l'+x}">${k+1} ${x<0?'?':LVS[x]}</span>`).join('')}</span></td>
+    <td class="cm" title="${v(r.comment)}">${v(r.comment.slice(0,60))}${r.comment.length>60?'…':''}</td></tr>`}).join('')}</tbody></table></div>
+  <div class="row"><button class="pri" data-act="impApply"${n?'':' disabled'}>결과표에 입력 (${n}명)</button><button data-act="impClear">목록 지우기</button></div>`}
+ return h+'</div>'}
+function applyImport(){let n=0,added=0,groups=0;const made={},newG={};
+ IMP.forEach(r=>{if(r.done||r.to==='')return;let s;
+  if(r.to==='new'){const key=[r.name,r.grade,r.cls].join('|');
+   if(made[key])s=made[key];
+   else{let gid=r.grp||guessGroup(r);
+    if(gid==='newgrp'){const pk=r.prog.replace(/\s/g,'');if(!newG[pk]){let k=S.cfg.groups.length+1,id;do{id='G'+k++}while(S.cfg.groups.some(g=>g.id===id));S.cfg.groups.push({id,prog:r.prog});newG[pk]=id;groups++}gid=newG[pk]}
+    s=newStu(gid,r.grade,r.cls,r.name||'새 학생');S.list.push(s);made[key]=s;added++}}
+  else s=S.list[+r.to];if(!s)return;
+  if(r.prog)s.prog=r.prog;if(r.teacher)s.teacher=r.teacher;if(r.grade&&!s.grade)s.grade=r.grade;if(r.cls&&!s.cls)s.cls=r.cls;
+  s.months={...r.months};s.items=r.items.map((x,k)=>x<0?s.items[k]:x);
+  if(r.comment){s.comment=r.comment;s.manual=true;s.parts=splitParts(r.comment);s.base=null;s.traits=[];s.tsent={}}
+  r.done=true;n++});
+ return{n,added,groups}}
+
+function sheetHTML(s,live){
+ {const tp=activeTpl();if(tp)return tplSheetHTML(s,live,tp)}
+ const inp=(f,v,b,extra='')=>live?`<input data-f="${f}" value="${esc(v)}" aria-label="${f}" style="${b}${extra}">`:`<div class="t" style="${b}${extra}">${esc(v)}</div>`;
+ let h=`<div class="pg">${LINES}`;
+ h+=tx(62.2,104.9,145.5,149.2,esc(S.cfg.year),'b','12');
+ h+=tx(145.5,106,536.8,124,esc(S.cfg.school1),'b','16')+tx(145.5,131,536.8,149,esc(S.cfg.school2),'b','16');
+ h+=`<img class="logo" src="${LOGO}" alt="드림교육 사회적협동조합">`;
+ h+=tx(192,170.5,440,187,esc(S.cfg.title),'b','15');
+ h+=tx(62.2,206.1,125,271.4,'프로그램명');
+ h+=inp('prog',s.prog,box(126,207,205,270.5));
+ h+=tx(205.9,206.1,234.7,271.4,'학<br>생');
+ h+=tx(234.7,206.1,291.8,239.6,'학년/반')+tx(234.7,239.6,291.8,271.4,'이 름');
+ if(live)h+=`<input data-f="grade" value="${esc(s.grade)}" aria-label="학년" style="${box(293,208,314,238)}"><div class="t" style="${box(314,206.1,330,239.6)}">학년</div><input data-f="cls" value="${esc(s.cls)}" aria-label="반" style="${box(331,208,350,238)}"><div class="t" style="${box(350,206.1,366,239.6)}">반</div>`;
+ else h+=tx(291.8,206.1,368.1,239.6,`${esc(s.grade)}학년 ${esc(s.cls)}반`);
+ h+=inp('name',s.name,box(293,240.5,367,270.5));
+ h+=tx(368.1,206.1,421.8,271.4,'지도<br>강사');
+ h+=inp('teacher',s.teacher,box(423,207,482,270.5));
+ h+=tx(482,206.1,506,271.4,'(인)');
+ if(S.g.stamp){const z=S.g.stampSize||36;h+=`<img class="stamp" src="${S.g.stamp}" alt="" style="left:${494-z/2}pt;top:${238.8-z/2}pt;width:${z}pt;height:${z}pt">`}
+ h+=tx(62.2,271.4,536.8,299.2,'월별 참여 현황 (참여월에 ○표시)','b');
+ h+=tx(X[0],299.2,X[1],330,'해당월')+MONTHS.map((m,i)=>tx(X[i+1],299.2,X[i+2],330,m+'월')).join('');
+ h+=tx(X[0],330,X[1],363.4,'참여여부');
+ h+=MONTHS.map((m,i)=>`<div class="c${s.months[m]?' sel':''}" style="${box(X[i+1]+.5,330.5,X[i+2]-.5,363)}" ${live?`tabindex="0" data-m="${m}" role="checkbox" aria-checked="${!!s.months[m]}" aria-label="${m}월 참여"`:''}></div>`).join('');
+ h+=tx(X[0],363.4,X[3],389.2,'▣ 항목 ▣ (해당부분에 ○표시)','b')+LEVELS.map((l,k)=>tx(X[3+k],363.4,X[4+k],389.2,esc(l),'b')).join('');
+ QS.forEach((q,i)=>{const y1=ROWS[i],y2=ROWS[i+1];
+  {const k=`${i+1}. ${q}`;h+=FIX[k]?tx(X[0],y1,X[3],y2,k):`<div class="t l" style="${box(X[0]+7,y1,X[3]-2,y2)};white-space:normal;line-height:1.25">${esc(k)}</div>`}
+  h+=[0,1,2].map(k=>`<div class="c${s.items[i]===k?' sel':''}" style="${box(X[3+k]+.5,y1+.5,X[4+k]-.5,y2-.5)}" ${live?`tabindex="0" data-i="${i}" data-k="${k}" role="radio" aria-checked="${s.items[i]===k}" aria-label="${i+1}번 ${LEVELS[k]}"`:''}></div>`).join('')});
+ h+=tx(62.2,603.9,141,772.2,'강사의견','b','12');
+ const fs=fitSize(s.comment);
+ h+=live?`<textarea class="tx" id="cmtIn" aria-label="강사의견" style="font-size:${fs}pt" placeholder="항목을 선택하면 강사의견이 자동으로 작성됩니다. 작성된 의견은 여기서 바로 고칠 수 있습니다.">${esc(s.comment)}</textarea>`:`<div class="tx" style="font-size:${fs}pt">${esc(s.comment)}</div>`;
+ return h+'</div>';
+}
+// 강사의견이 칸에 들어가도록 글자 크기 자동 조절 (11pt → 최소 8.5pt)
+function fitSize(text){const m=$('mtx');if(!m||!text)return 11;measureBox();m.textContent=text;
+ for(let fs=11;fs>=8.5;fs-=.5){m.style.fontSize=fs+'pt';if(m.scrollHeight<=m.clientHeight+1)return fs}return 8.5}
+function overflow(text){const m=$('mtx');measureBox();m.textContent=text;m.style.fontSize='8.5pt';return m.scrollHeight>m.clientHeight+1}
+function scalePg(){const w=$('pgwrap'),p=w.querySelector('.pg');if(!p)return;const sc=Math.min(1,w.clientWidth/p.offsetWidth);p.style.transform=`scale(${sc})`;w.style.height=(p.offsetHeight*sc)+'px'}
+new ResizeObserver(scalePg).observe($('pgwrap'));
+function grow(){const t=$('cmtIn');if(t)t.style.fontSize=fitSize(t.value)+'pt'}
+
+function renderSide(){
+ let h='';
+ for(const G of S.cfg.groups){const g=G.id;
+  h+=`<h3>${esc(G.prog)}</h3>`;
+  S.list.forEach((s,idx)=>{if(s.grp!==g)return;const n=s.items.filter(v=>v>=0).length;
+   h+=`<button class="stu${idx===S.cur?' on':''}" data-idx="${idx}"><span>${esc(s.name)} <small>${esc(s.grade)}-${esc(s.cls)}</small></span><span class="dot${n===5?' done':''}">${n}/5</span></button>`});
+ }
+ h+=`<p class="legend">숫자는 5개 항목 중 선택한 개수입니다. 입력 내용은 이 브라우저에 자동 저장됩니다.</p>`;
+ $('side').innerHTML=h;
+}
+function setTag(){const s=S.list[S.cur];
+ const fs=s.comment?fitSize(s.comment):11,ov=s.comment&&overflow(s.comment);
+ const sz=s.comment?` · 글자 ${fs}pt`+(ov?' · 칸을 넘칩니다! 분량을 간단히 하거나 직접 줄여 주세요':''):'';
+ $('cmtTag').textContent=s.manual?`직접 수정한 의견 · 항목을 바꿔도 덮어쓰지 않음 · ${s.comment.length}자${sz}`:(s.comment?`자동 작성 · ${s.frame||''} · 다른 학생과 겹치지 않는 문장 · ${s.comment.length}자${sz}`:'항목을 선택하면 의견이 자동으로 작성됩니다');
+ $('cmtTag').className='tag'+(s.manual||ov?' man':'')}
+function renderSheet(){if(!S.list[S.cur]){$('sheetHost').innerHTML='';renderTraits();return}$('sheetHost').innerHTML=sheetHTML(S.list[S.cur],true);fitText($('sheetHost'));scalePg();setTag();renderTraits()}
+$('traitBox').addEventListener('click',e=>{const b=e.target.closest('[data-tr]');if(b)toggleTrait(b.dataset.tr)});
+function refresh(){regen(S.cur);save();renderSide();renderSheet()}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)}
+
+$('side').addEventListener('click',e=>{const b=e.target.closest('.stu');if(!b)return;S.cur=+b.dataset.idx;save();renderSide();renderSheet()});
+const host=$('sheetHost');
+function hitCell(c){const s=S.list[S.cur];
+ if(c.dataset.m){s.months[c.dataset.m]=!s.months[c.dataset.m]}
+ else{const i=+c.dataset.i,k=+c.dataset.k;s.items[i]=s.items[i]===k?-1:k}
+ refresh();const sel=c.dataset.m?`[data-m="${c.dataset.m}"]`:`[data-i="${c.dataset.i}"][data-k="${c.dataset.k}"]`;host.querySelector(sel)?.focus()}
+host.addEventListener('click',e=>{const c=e.target.closest('.c');if(c&&(c.dataset.m||c.dataset.i))hitCell(c)});
+host.addEventListener('keydown',e=>{const c=e.target.closest('.c');if(c&&(e.key==='Enter'||e.key===' ')){e.preventDefault();hitCell(c)}});
+host.addEventListener('input',e=>{const s=S.list[S.cur];
+ if(e.target.id==='cmtIn'){s.comment=e.target.value;s.manual=true;s.parts=splitParts(s.comment);grow();setTag();save();return}
+ const f=e.target.dataset.f;if(!f)return;s[f]=e.target.value;
+ if(f==='name'){regen(S.cur);const t=$('cmtIn');if(t){t.value=s.comment;grow()}setTag();renderSide()}save()});
+$('regen').onclick=()=>{const s=S.list[S.cur];s.seed++;s.manual=false;regen(S.cur,true);save();renderSide();renderSheet();toast('다른 문장으로 다시 작성했습니다')};
+$('toAuto').onclick=()=>{const s=S.list[S.cur];s.manual=false;refresh()};
+$('lenSel').value=S.g.len;
+$('lenSel').onchange=e=>{S.g.len=e.target.value;S.list.forEach(s=>{if(!s.manual)s.parts=[]});S.list.forEach((s,i)=>regen(i));save();renderSheet();toast('자동 작성된 의견의 분량을 바꿨습니다')};
+document.querySelectorAll('[data-all]').forEach(b=>b.onclick=()=>{const s=S.list[S.cur],k=+b.dataset.all;s.items=s.items.map(()=>k);refresh()});
+$('prev').onclick=()=>{S.cur=(S.cur-1+S.list.length)%S.list.length;save();renderSide();renderSheet()};
+$('next').onclick=()=>{S.cur=(S.cur+1)%S.list.length;save();renderSide();renderSheet()};
+
+
+function doPrint(list){
+ const go=()=>{$('printArea').innerHTML=list.map(s=>sheetHTML(s,false)).join('');try{window.print()}catch(e){}
+  setTimeout(()=>toast('인쇄 창이 뜨지 않으면 내려받은 HTML 파일을 브라우저에서 열어 인쇄하세요'),600)};
+ (document.fonts&&document.fonts.ready?document.fonts.ready:Promise.resolve()).then(go);
+}
+function stampUI(){const has=!!S.g.stamp;$('stampSizeL').hidden=!has;$('stampDel').hidden=!has;$('stampSize').value=S.g.stampSize||36}
+$('stampFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();
+ rd.onload=()=>{const im=new Image();im.onload=()=>{const M=320,k=Math.min(1,M/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height),p=d.data;
+  for(let i=0;i<p.length;i+=4){const mn=Math.min(p[i],p[i+1],p[i+2]);if(mn>225)p[i+3]=0;else if(mn>190)p[i+3]=Math.round(p[i+3]*(225-mn)/35)}
+  x.putImageData(d,0,0);S.g.stamp=c.toDataURL('image/png');S.g.stampSize=S.g.stampSize||36;save();stampUI();renderSheet();toast('도장을 모든 학생 결과표에 넣었습니다')};im.src=rd.result};
+ rd.readAsDataURL(f);e.target.value=''};
+$('stampSize').oninput=e=>{S.g.stampSize=+e.target.value;save();renderSheet()};
+$('stampDel').onclick=()=>{S.g.stamp='';save();stampUI();renderSheet();toast('도장을 지웠습니다')};
+stampUI();
+$('printOne').onclick=()=>doPrint([S.list[S.cur]]);
+$('printAll').onclick=()=>doPrint(S.list);
+$('copyCsv').onclick=async()=>{
+ const head=['반','학년','반','이름','프로그램명','지도강사','참여월',...QS.map((q,i)=>'항목'+(i+1)),'강사의견'];
+ const rows=S.list.map(s=>[s.grp,s.grade,s.cls,s.name,s.prog,s.teacher,MONTHS.filter(m=>s.months[m]).join('·'),...s.items.map(v=>v<0?'':LEVELS[v]),s.comment]);
+ const tsv=[head,...rows].map(r=>r.map(v=>String(v).replace(/\s+/g,' ')).join('\t')).join('\n');
+ const box=$('copyBox');box.value=tsv;box.style.display='block';
+ try{await navigator.clipboard.writeText(tsv);toast('복사했습니다. 엑셀에 붙여넣기 하세요')}catch(e){box.select();toast('아래 칸을 전체 선택해 복사하세요')}
+};
+let armed=false;
+$('resetAll').onclick=()=>{if(!armed){armed=true;$('resetAll').textContent='한 번 더 누르면 초기화';setTimeout(()=>{armed=false;$('resetAll').textContent='전체 초기화'},3000);return}
+ S.cfg=DEF_CFG();applyCfg();S.list=fresh();S.cur=0;save();renderSide();renderSheet();armed=false;$('resetAll').textContent='전체 초기화';toast('초기화했습니다')};
+
+applyCfg();
+// ── 교사 설정 시트 ──
+function applyCfg(){const c=S.cfg;QS=c.items;LEVELS=c.levels;T=c.topics.map(t=>({c:t.c||'활동',h:(t.h&&t.h.length?t.h:[t.c||'활동']),t:(t.t&&t.t.length?t.t:[(t.c||'활동')+'을 배우는']),f:t.f||(t.c||'')}));updSub()}
+function updSub(){const c=S.cfg;$('sub').textContent=`${c.school1.replace(/^꿈과 희망을 키우는 /,'')} · ${c.groups.map(g=>g.prog).join(' · ')} · ${S.list.length}명 · 지도강사 ${c.teacher}`}
+const CFG_PAGES=[['cfg-basic','기본 정보'],['cfg-forms','결과표 양식'],['cfg-groups','반·프로그램'],['cfg-students','학생 명단'],['cfg-topics','교육과정'],['cfg-items','평가 항목'],['cfg-traits','학생 모습 버튼'],['cfg-import','결과표 PDF 불러오기'],['cfg-backup','백업·옮기기']];
+let cfgTab='cfg-basic';
+function renderCfg(){
+ const c=S.cfg,v=x=>esc(x??'');
+ const gOpt=sel=>c.groups.map(g=>`<option value="${v(g.id)}"${g.id===sel?' selected':''}>${v(g.prog)}</option>`).join('');
+ let h=`<nav class="nav" aria-label="설정 페이지">${CFG_PAGES.map(([id,l],i)=>`<button data-page="${id}" class="${id===cfgTab?'on':''}" aria-current="${id===cfgTab?'page':'false'}"><span>${i+1}</span>${l}</button>`).join('')}</nav><div class="cfgbody">`;
+ h+=`<div class="card" id="cfg-basic"><h2>기본 정보</h2><p class="help">결과표 맨 위에 들어가는 글자와 지도강사입니다. 지도강사를 바꾸면 모든 학생의 결과표에 바로 적용됩니다.</p><div class="grid2">
+  <label class="fld">학년도<input data-c="year" value="${v(c.year)}"></label>
+  <label class="fld">지도강사<input data-c="teacher" value="${v(c.teacher)}"></label>
+  <label class="fld">학교 문구 (첫째 줄)<input data-c="school1" value="${v(c.school1)}"></label>
+  <label class="fld">학교 문구 (둘째 줄)<input data-c="school2" value="${v(c.school2)}"></label>
+  <label class="fld">결과표 제목<input data-c="title" value="${v(c.title)}"></label></div></div>`;
+ h+=`<div class="card" id="cfg-groups"><h2>반 · 프로그램명</h2><p class="help">프로그램명을 바꾸면 그 반 학생들의 결과표에 바로 적용됩니다. 반을 지우면 그 반 학생도 함께 지워집니다.</p>
+  <table class="cfgt"><thead><tr><th>프로그램명</th><th class="w-b">학생 수</th><th class="w-b"></th></tr></thead><tbody>${c.groups.map((g,i)=>`<tr><td><input data-gp="${i}" value="${v(g.prog)}" aria-label="프로그램명"></td><td>${S.list.filter(s=>s.grp===g.id).length}명</td><td><button class="del" data-act="delGroup" data-i="${i}">반 삭제</button></td></tr>`).join('')}</tbody></table>
+  <div class="row"><button class="add" data-act="addGroup">＋ 반 추가</button></div></div>`;
+ h+=`<div class="card" id="cfg-students"><h2>학생 명단 <span class="cnt">${S.list.length}명</span></h2><p class="help">고친 뒤 맨 위 '저장'을 눌러야 결과표에 반영됩니다. 삭제는 두 번 눌러야 지워집니다.</p>
+  <table class="cfgt"><thead><tr><th class="n">#</th><th>프로그램(반)</th><th class="w-s">학년</th><th class="w-s">반</th><th>이름</th><th class="w-b"></th></tr></thead><tbody>${S.list.map((s,i)=>`<tr><td class="n">${i+1}</td><td class="full"><select data-st="${i}" data-f="grp" aria-label="프로그램">${gOpt(s.grp)}</select></td><td><input data-st="${i}" data-f="grade" value="${v(s.grade)}" aria-label="학년" inputmode="numeric"></td><td><input data-st="${i}" data-f="cls" value="${v(s.cls)}" aria-label="반" inputmode="numeric"></td><td class="full"><input data-st="${i}" data-f="name" value="${v(s.name)}" aria-label="이름"></td><td><button class="del" data-act="delStu" data-i="${i}">삭제</button></td></tr>`).join('')}</tbody></table>
+  <div class="row"><label class="tag">추가할 반 <select id="addGrp" style="min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--panel);padding:6px">${gOpt(c.groups[0]&&c.groups[0].id)}</select></label><button class="add" data-act="addStu">＋ 학생 한 명 추가</button></div>
+  <label class="fld" style="margin-top:10px">여러 명 한꺼번에 추가 — 한 줄에 한 명씩 "학년 반 이름" (예: 3 2 홍길동). 엑셀에서 세 칸을 복사해 붙여 넣어도 됩니다.<textarea id="bulk" placeholder="1 3 홍길동&#10;2 5 김하늘"></textarea></label>
+  <div class="row"><button class="add" data-act="bulk">＋ 위 명단을 선택한 반에 추가</button></div></div>`;
+ h+=`<div class="card" id="cfg-topics"><h2>교육과정 (학습내용) <span class="cnt">${c.topics.length}개</span></h2><p class="help">강사의견을 만들 때 쓰는 학습내용입니다. 주제 3개 이상이 필요합니다. 고친 뒤 '학습내용 저장'을 누르고, '모든 강사의견 다시 작성'을 누르면 새 학습내용으로 의견이 다시 써집니다.<br>• 활동 이름: 한 줄에 하나 (예: 상어 글라이더 날리기) • 과제 활동: "~하는"으로 끝나게 (예: 상어 글라이더를 만들어 날려 보는) • 배운 내용: "~는 것"으로 끝나게</p>
+  <div class="topics">${c.topics.map((t,i)=>`<div class="topic"><div class="hd">학습내용 ${i+1}<button class="del" data-act="delTopic" data-i="${i}">삭제</button></div>
+   <label class="fld">주제<input data-tp="${i}" data-f="c" value="${v(t.c)}"></label>
+   <label class="fld">활동 이름 (한 줄에 하나)<textarea data-tp="${i}" data-f="h">${v((t.h||[]).join('\n'))}</textarea></label>
+   <label class="fld">과제 활동 ("~하는"으로 끝나게, 한 줄에 하나)<textarea data-tp="${i}" data-f="t">${v((t.t||[]).join('\n'))}</textarea></label>
+   <label class="fld">배운 내용 ("~는 것"으로 끝나게)<textarea data-tp="${i}" data-f="f">${v(t.f)}</textarea></label></div>`).join('')}</div>
+  <div class="row"><button class="add" data-act="addTopic">＋ 학습내용 추가</button><button class="pri" data-act="save">학습내용 저장</button><button data-act="regenAll">모든 강사의견 다시 작성 (직접 고친 의견은 그대로)</button></div></div>`;
+ h+=`<div class="card" id="cfg-items"><h2>평가 항목</h2><p class="help">결과표의 항목 문구와 선택 칸 이름입니다. 자동 강사의견은 1 참여 시간 · 2 준비 · 3 흥미 · 4 태도 · 5 과제 순서에 맞춰 써지므로, 같은 뜻을 유지하며 문구만 바꾸는 것을 권합니다.</p>
+  <div class="grid2">${c.items.map((q,i)=>`<label class="fld">항목 ${i+1}<input data-it="${i}" value="${v(q)}"></label>`).join('')}</div>
+  <div class="grid2" style="margin-top:10px">${c.levels.map((l,i)=>`<label class="fld">선택 칸 ${i+1}${['(칭찬)','(보통·발전 방향)','(독려)'][i]}<input data-lv="${i}" value="${v(l)}"></label>`).join('')}</div></div>`;
+ h+=`<div class="card" id="cfg-traits"><h2>학생 모습 버튼 <span class="cnt">${(c.traits||[]).length}개</span></h2><p class="help">결과표 아래 '학생 모습 더하기'에 나오는 버튼입니다. 문장은 한 줄에 하나씩 쓰면, 학생마다 그중 하나가 골라져 같은 문장이 덜 겹칩니다. 분류 이름이 같은 버튼끼리 한 줄로 묶입니다.</p>
+  ${(c.traits||[]).map((t,i)=>`<div class="trrow"><input data-trs="${i}" data-f="cat" value="${v(t.cat)}" aria-label="분류"><input data-trs="${i}" data-f="label" value="${v(t.label)}" aria-label="버튼 이름"><textarea data-trs="${i}" data-f="s" aria-label="강사의견 문장">${v((t.s||[]).join('\n'))}</textarea><button class="del" data-act="delTrait" data-i="${i}">삭제</button></div>`).join('')}
+  <div class="row"><button class="add" data-act="addTrait">＋ 버튼 추가</button><button class="pri" data-act="save">저장</button></div></div>`;
+ h+=`<div class="card" id="cfg-backup"><h2>백업 · 다른 컴퓨터로 옮기기</h2><p class="help">모든 설정·명단·선택·강사의견·도장이 이 브라우저에만 저장됩니다. 아래 '백업 글 만들기'로 만든 글을 복사해 두었다가, 다른 컴퓨터에서 붙여 넣고 '불러오기'를 누르면 그대로 옮겨집니다.</p>
+  <div class="row"><button data-act="export">백업 글 만들기 · 복사</button></div><textarea id="bk" placeholder="여기에 백업 글이 나오거나, 옮겨 온 백업 글을 붙여 넣으세요"></textarea>
+  <div class="row"><button class="del" data-act="import">붙여 넣은 백업 불러오기 (지금 내용을 덮어씀)</button></div></div>`;
+ h+=tplCard()+importCard();
+ const pi=CFG_PAGES.findIndex(p=>p[0]===cfgTab);
+ h+=`<div class="pager">${pi>0?`<button data-page="${CFG_PAGES[pi-1][0]}">← ${CFG_PAGES[pi-1][1]}</button>`:'<span></span>'}${pi<CFG_PAGES.length-1?`<button data-page="${CFG_PAGES[pi+1][0]}">${CFG_PAGES[pi+1][1]} →</button>`:''}</div></div>`;
+ $('cfgView').innerHTML=h;
+ $('cfgView').querySelectorAll('.cfgbody>.card').forEach(c=>{c.hidden=c.id!==cfgTab});
+ if(cfgTab==='cfg-forms')bindEditor();
+}
+// 교사 설정 시트: 별도 화면 + 저장해야 반영
+let snap=null,dirty=false,savedAt='';
+const hhmm=()=>{const d=new Date();return `${d.getHours()<12?'오전':'오후'} ${(d.getHours()%12)||12}:${String(d.getMinutes()).padStart(2,'0')}`};
+function setState(){const st=$('cfgState');st.innerHTML=dirty?'<span class="dirty">● 저장하지 않은 변경 사항이 있습니다</span>':(savedAt?`모두 저장됨 · ${savedAt}`:'고친 뒤 \'저장\'을 눌러야 결과표에 반영됩니다');$('cfgSave').disabled=!dirty;$('cfgUndo').disabled=!dirty}
+function markDirty(){dirty=true;setState()}
+function openCfg(){if(!$('cfgPage').hidden)return;snap=JSON.stringify({cfg:S.cfg,list:S.list,cur:S.cur});dirty=false;renderCfg();$('cfgPage').hidden=false;document.body.style.overflow='hidden';$('cfgPage').scrollTop=0;
+ if(location.hash!=='#teacher-sheet')location.hash='teacher-sheet';setState()}
+function saveCfg(){applyCfg();if(!save()){toast('브라우저 저장 공간이 부족해 저장하지 못했습니다. 올린 양식 몇 개를 지운 뒤 다시 저장해 주세요');return}snap=JSON.stringify({cfg:S.cfg,list:S.list,cur:S.cur});dirty=false;savedAt=hhmm();setState();toast('저장했습니다')}
+function undoCfg(){if(!snap)return;const d=JSON.parse(snap);S.cfg=d.cfg;S.list=d.list;S.cur=d.cur;applyCfg();dirty=false;renderCfg();setState()}
+function closeCfg(force){if($('cfgPage').hidden)return;if(dirty&&!force){$('leaveBox').hidden=false;$('lvSave').focus();return}
+ $('leaveBox').hidden=true;$('cfgPage').hidden=true;document.body.style.overflow='';
+ if(location.hash==='#teacher-sheet'){try{history.replaceState(null,'',location.pathname+location.search)}catch(_){location.hash=''}}
+ applyCfg();if(S.cur>=S.list.length)S.cur=0;renderSide();renderSheet()}
+$('openCfg').onclick=openCfg;$('cfgSave').onclick=saveCfg;$('cfgUndo').onclick=()=>{undoCfg();toast('저장 전 상태로 되돌렸습니다')};$('cfgClose').onclick=()=>closeCfg();
+$('lvStay').onclick=()=>{$('leaveBox').hidden=true};$('lvDrop').onclick=()=>{undoCfg();closeCfg(true)};$('lvSave').onclick=()=>{saveCfg();closeCfg(true)};
+window.addEventListener('hashchange',()=>{if(location.hash==='#teacher-sheet')openCfg();else if(!$('cfgPage').hidden){if(dirty){location.hash='teacher-sheet';$('leaveBox').hidden=false}else closeCfg(true)}});
+document.addEventListener('keydown',e=>{if(!$('cfgPage').hidden&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();if(dirty)saveCfg()}
+ if(e.key==='Escape'&&!$('leaveBox').hidden)$('leaveBox').hidden=true});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+$('cfgView').addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(!b)return;cfgTab=b.dataset.page;renderCfg();$('cfgPage').scrollTop=0;const n=$('cfgView').querySelector('.nav .on');if(n)n.focus()});
+const cv=$('cfgView');
+function onCfg(e){const el=e.target,d=el.dataset,c=S.cfg,val=el.value;
+ if(d.c){c[d.c]=val;if(d.c==='teacher')S.list.forEach(s=>s.teacher=val)}
+ else if(d.gp!=null){const g=c.groups[+d.gp];g.prog=val;S.list.forEach(s=>{if(s.grp===g.id)s.prog=val})}
+ else if(d.st!=null){const s=S.list[+d.st];if(d.f==='grp'){s.grp=val;s.prog=grpName(val)}else s[d.f]=val}
+ else if(d.tp!=null){const t=c.topics[+d.tp];t[d.f]=(d.f==='h'||d.f==='t')?val.split('\n').map(x=>x.trim()).filter(Boolean):val}
+ else if(d.it!=null)c.items[+d.it]=val;
+ else if(d.lv!=null)c.levels[+d.lv]=val;
+ else if(d.tpn!=null){c.tpls[+d.tpn].name=val}
+ else if(d.trs!=null){const t=c.traits[+d.trs];t[d.f]=d.f==='s'?val.split('\n').map(x=>x.trim()).filter(Boolean):val}
+ else return;
+ applyCfg();markDirty()}
+cv.addEventListener('input',onCfg);
+cv.addEventListener('change',async e=>{const el=e.target;
+ if(el.dataset&&el.dataset.imp!=null){const r=IMP[+el.dataset.imp];r.to=el.value;if(!r.grp)r.grp=guessGroup(r);renderCfg();return}
+ if(el.dataset&&el.dataset.impg!=null){IMP[+el.dataset.impg].grp=el.value;return}
+ if(el.id!=='impFile')return;const fs=[...el.files];el.value='';if(!fs.length)return;const msg=$('impMsg'),tpl=$('impTpl').value;
+ msg.textContent='PDF를 읽는 중입니다…';let added=0;
+ try{for(const f of fs){const rows=await readResultPdf(f,tpl);rows.forEach(r=>{r.to=matchStudent(r);r.grp=guessGroup(r);IMP.push(r);added++});msg.textContent=`${added}장 읽는 중…`}
+  renderCfg();const m=IMP.filter(r=>/^\d+$/.test(r.to)).length,nw=IMP.filter(r=>r.to==='new').length;toast(`${added}장을 읽었습니다. 명단에서 ${m}명을 찾았고, 명단에 없는 ${nw}명은 새 학생으로 추가됩니다`)}
+ catch(err){msg.textContent=/pdf\.js/.test(String(err&&err.message))?'PDF를 여는 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.':'PDF를 읽지 못했습니다. 결과표 PDF가 맞는지 확인해 주세요.'}});
+cv.addEventListener('change',async e=>{if(e.target.id!=='tplFile')return;const f=e.target.files[0];e.target.value='';if(!f)return;
+ const msg=$('tplMsg');msg.textContent='양식을 읽는 중입니다…';
+ try{const img=await fileToImage(f);const id='tp'+Date.now().toString(36);
+  S.cfg.tpls.push({id,name:f.name.replace(/\.[^.]+$/,'').slice(0,40)||'새 양식',img,pos:DEF_POS()});editTplId=id;markDirty();renderCfg();
+  toast('양식을 올렸습니다. 양식을 눌러 적용하고, 칸이 어긋나면 위치를 맞춘 뒤 저장하세요');const ed=$('tpled');if(ed)ed.scrollIntoView({block:'start'})}
+ catch(err){msg.textContent=/pdf\.js/.test(String(err&&err.message))?'PDF를 여는 도구를 불러오지 못했습니다. 인터넷 연결을 확인하거나 그림 파일(PNG·JPG)로 올려 주세요.':'파일을 읽지 못했습니다. PDF 또는 PNG·JPG 파일인지 확인해 주세요.'}});cv.addEventListener('change',e=>{if(e.target.tagName==='SELECT'&&e.target.dataset.st!=null){onCfg(e);renderCfg()}});
+function arm(b){if(b.classList.contains('armed'))return true;b.classList.add('armed');const t=b.textContent;b.textContent='한 번 더 누르면 삭제';setTimeout(()=>{b.classList.remove('armed');b.textContent=t},3000);return false}
+const newStu=(grp,gr,cl,nm)=>({id:'S'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),grp,prog:grpName(grp),grade:gr,cls:cl,name:nm,teacher:S.cfg.teacher,months:{8:false,9:true,10:true,11:true,12:true},items:[-1,-1,-1,-1,-1],comment:'',parts:[],raw:[],manual:false,seed:0});
+cv.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,c=S.cfg,i=+b.dataset.i;
+ if(a==='addGroup'){let n=c.groups.length+1,id;do{id='G'+n++}while(c.groups.some(g=>g.id===id));c.groups.push({id,prog:'새 프로그램'})}
+ else if(a==='delGroup'){if(c.groups.length<2){toast('반은 하나 이상 있어야 합니다');return}if(!arm(b))return;const id=c.groups[i].id;c.groups.splice(i,1);S.list=S.list.filter(s=>s.grp!==id)}
+ else if(a==='addStu'){S.list.push(newStu($('addGrp').value,'','','새 학생'));toast('명단 맨 아래에 추가했습니다')}
+ else if(a==='delStu'){if(!arm(b))return;S.list.splice(i,1);if(S.cur>=S.list.length)S.cur=Math.max(0,S.list.length-1)}
+ else if(a==='bulk'){const g=$('addGrp').value;let n=0;$('bulk').value.split('\n').forEach(line=>{line=line.trim();if(!line)return;
+   const m=line.match(/^(\d+)\s*(?:학년)?[\s,\t\-./]+(\d+)\s*(?:반)?[\s,\t\-./]+(.+)$/);
+   if(m)S.list.push(newStu(g,m[1],m[2],m[3].trim()));else S.list.push(newStu(g,'','',line));n++});
+   if(!n){toast('추가할 명단을 먼저 붙여 넣어 주세요');return}toast(n+'명을 추가했습니다')}
+ else if(a==='save'){saveCfg();return}
+ else if(a==='useTpl'){c.tplId=b.dataset.id;toast(b.dataset.id==='default'?'기본 양식을 적용했습니다. 저장을 누르면 확정됩니다':'이 양식을 적용했습니다. 저장을 누르면 확정됩니다')}
+ else if(a==='editTpl'){editTplId=b.dataset.id;renderCfg();const ed=$('tpled');if(ed)ed.scrollIntoView({block:'start'});return}
+ else if(a==='doneTpl'){editTplId=null}
+ else if(a==='impApply'){const o=applyImport();applyCfg();saveCfg();renderCfg();toast(`${o.n}명의 결과표에 입력하고 저장했습니다`+(o.added?` · 새 학생 ${o.added}명을 명단에 추가`:'')+(o.groups?` · 새 반 ${o.groups}개 생성`:''));return}
+ else if(a==='impClear'){IMP=[]}
+ else if(a==='resetPos'){const t=c.tpls.find(x=>x.id===b.dataset.id);if(t)t.pos=DEF_POS()}
+ else if(a==='delTpl'){if(!arm(b))return;const t=c.tpls[i];c.tpls.splice(i,1);if(c.tplId===t.id)c.tplId='default';if(editTplId===t.id)editTplId=null}
+ else if(a==='addTrait'){let n=c.traits.length+1,id;do{id='t'+n++}while(c.traits.some(t=>t.id===id));c.traits.push({id,cat:'수업 참여',label:'새 모습',s:['새로운 모습을 보여 주었습니다.']})}
+ else if(a==='delTrait'){if(!arm(b))return;c.traits.splice(i,1)}
+ else if(a==='addTopic')c.topics.push({c:'새 학습내용',h:['새 활동 만들기'],t:['새 작품을 만들어 보는'],f:'새로운 원리를 알게 된 것'});
+ else if(a==='delTopic'){if(c.topics.length<=3){toast('학습내용은 3개 이상 있어야 합니다');return}if(!arm(b))return;c.topics.splice(i,1)}
+ else if(a==='regenAll'){applyCfg();S.list.forEach(s=>{if(!s.manual){s.parts=[];s.raw=[]}});S.list.forEach((s,k)=>regen(k));markDirty();toast('강사의견을 다시 작성했습니다. 저장을 눌러 확정하세요');return}
+ else if(a==='export'){const t=JSON.stringify({app:'dronResult',v:7,data:S});$('bk').value=t;try{await navigator.clipboard.writeText(t);toast('백업 글을 복사했습니다')}catch(_){ $('bk').select();toast('아래 글을 전체 선택해 복사하세요')}return}
+ else if(a==='import'){try{const d=JSON.parse($('bk').value);if(!d||d.app!=='dronResult'||!d.data||!d.data.list)throw 0;if(!arm(b))return;S=d.data;fixState();applyCfg();toast('백업을 불러왔습니다. 저장을 눌러 확정하세요')}catch(_){if(!b.classList.contains('armed'))toast('백업 글이 올바르지 않습니다');return}}
+ else return;
+ applyCfg();markDirty();renderCfg();
+});
+
+if(S.list.length){renderSide();renderSheet()}
+if(location.hash==='#teacher-sheet'||!S.list.length)openCfg();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{for(const k in LS)delete LS[k];renderSheet()});
+}
+</script>
+
+</body>
+</html>
